@@ -315,7 +315,7 @@ fn full_of(state: &ZStatsAppState) -> Full {
 /// what the header, the note and the filter leave.
 fn full_card(live: Live, body: Body) -> View {
     let full = live.memo(full_of);
-    let list = element_ref();
+    let list_ref = element_ref();
     let reveal = signal(None::<usize>);
     effect(move || {
         live.track();
@@ -341,7 +341,7 @@ fn full_card(live: Live, body: Body) -> View {
             || lists::no_match("apps.filter_no_match"),
         ))
         .child(
-            virtual_list(
+            list(
                 move || full.with(|f| f.rows.len()),
                 move |at: Position| {
                     let row = computed(move || {
@@ -353,12 +353,12 @@ fn full_card(live: Live, body: Body) -> View {
             )
             .keys(move || full.with(|f| f.rows.iter().map(|r| r.pid).collect::<Vec<_>>()))
             .estimated_item_size(px(COLLAPSED_ROW))
-            .element_ref(&list)
+            .element_ref(&list_ref)
             .on_layout(move |_: &Bounds<Points>| {
                 // `try_`: a page being taken down still reports a layout.
                 if let Some(Some(ix)) = reveal.try_get() {
                     reveal.set(None);
-                    list.scroll_to_index(ix as u32, Percentage(0.), px(0.), false);
+                    list_ref.scroll_to_index(ix as u32, Percentage(0.), px(0.), false);
                 }
             })
             .flex_1(),
@@ -495,7 +495,7 @@ fn app_row(row: Memo<Row>, live: Live) -> AnyElement {
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_baseline()
+                                        .items_end()
                                         .justify_between()
                                         .gap(px(8.))
                                         .child(
@@ -503,7 +503,7 @@ fn app_row(row: Memo<Row>, live: Live) -> AnyElement {
                                                 .flex_row()
                                                 .flex_1()
                                                 .min_w(px(0.))
-                                                .items_baseline()
+                                                .items_end()
                                                 .gap(px(6.))
                                                 .child(widgets::name_tailed(
                                                     move || row.with(|r| r.title.clone()),
@@ -581,7 +581,7 @@ fn second_line(row: Memo<Row>, open: Memo<bool>) -> View {
             view()
                 .flex_row()
                 .flex_none()
-                .items_baseline()
+                .items_end()
                 .gap(px(4.))
                 .child(when(
                     move || row.with(|r| r.io.is_some()),
@@ -868,7 +868,7 @@ fn expand_block(live: Live, pid: u32) -> View {
 fn member_row(m: ReadSignal<Member>) -> AnyElement {
     view()
         .flex_row()
-        .items_baseline()
+        .items_end()
         .justify_between()
         .gap(px(8.))
         .mt(px(4.))

@@ -18,6 +18,8 @@ use crate::nsh::widgets;
 use crate::nsh::{store, theme};
 use crate::state::{SeenAlert, Tab, ZStatsAppState};
 use crate::{format, i18n, palette};
+use nsh_base::{toggle, toggle_group};
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 use std::time::Duration;
@@ -442,7 +444,7 @@ fn alert_head(card: &Card) -> AnyElement {
         ));
     }
     if let Some(target) = card.target.clone() {
-        right = right.child(adjust_chip(target));
+        right = right.child(adjust_chip(target, card.editor.is_some()));
     }
     let seq = card.seq;
     right = right.child(widgets::ghost_icon(
@@ -497,12 +499,13 @@ fn alert_head(card: &Card) -> AnyElement {
 
 /// "Adjust": the word, not the sliders glyph (that one is Settings), at the
 /// pills' size; it opens the card's threshold editor.
-fn adjust_chip(target: OverrideTarget) -> AnyElement {
+fn adjust_chip(target: OverrideTarget, open: bool) -> AnyElement {
     view()
         .flex_none()
         .tooltip(widgets::wrap_tooltip(i18n::tr("alerts.set_hint")))
         .child(
-            nsh_base::button()
+            toggle()
+                .pressed(open)
                 .rounded_full()
                 .border(px(1.))
                 .border_color(theme::color(palette::border))
@@ -514,7 +517,7 @@ fn adjust_chip(target: OverrideTarget) -> AnyElement {
                 .focus_visible(widgets::focus_ring)
                 .px(px(8.))
                 .py(px(2.))
-                .on_press(move || {
+                .on_change(move |_: &bool| {
                     store::update(|state, fx| state.toggle_alert(target.key, &target.name, fx))
                 })
                 .child(
@@ -608,7 +611,8 @@ fn threshold_editor(target: &OverrideTarget, editor: &Editor) -> AnyElement {
         .border_color(theme::color(palette::border_subtle))
         .child(widgets::note(editor.caption.clone()))
         .child(
-            nsh_base::toggle_group()
+            toggle_group()
+                .axis(Some(Axis::Horizontal))
                 .flex_row()
                 .mt(px(6.))
                 .gap(px(4.))
@@ -713,7 +717,7 @@ fn sustained_card(rows: Vec<Holding>) -> AnyElement {
                             .child(
                                 view()
                                     .flex_row()
-                                    .items_baseline()
+                                    .items_end()
                                     .gap(px(6.))
                                     .min_w(px(0.))
                                     .child(widgets::name(

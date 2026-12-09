@@ -46,7 +46,8 @@ pub fn rasterise(glyph: CustomIconName, ink: [u8; 3]) -> Option<Vec<u8>> {
         .ok()?
         .replace("currentColor", "#000000");
 
-    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).ok()?;
+    let tree =
+        usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
     let mut pixmap = tiny_skia::Pixmap::new(size, size)?;
     let source = tree.size();
     let longest = source.width().max(source.height());

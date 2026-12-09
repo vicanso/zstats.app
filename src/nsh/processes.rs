@@ -26,6 +26,7 @@ use crate::procscan::ProcState;
 use crate::rows::{self, RowFit};
 use crate::state::{FullScan, ProcSort, ZStatsAppState};
 use crate::{format, hot, i18n, palette, terminate};
+use nsh_base::toggle;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 use std::collections::HashMap;
@@ -461,7 +462,7 @@ fn full_of(state: &ZStatsAppState) -> Full {
 /// what the header, the note and the filter leave.
 fn full_card(live: Live, body: Body) -> View {
     let full = live.memo(full_of);
-    let list = element_ref();
+    let list_ref = element_ref();
     let reveal = signal(None::<usize>);
     effect(move || {
         live.track();
@@ -487,7 +488,7 @@ fn full_card(live: Live, body: Body) -> View {
             || lists::no_match("processes.filter_no_match"),
         ))
         .child(
-            virtual_list(
+            list(
                 move || full.with(|f| f.rows.len()),
                 move |at: Position| {
                     let row = computed(move || {
@@ -499,12 +500,12 @@ fn full_card(live: Live, body: Body) -> View {
             )
             .keys(move || full.with(|f| f.rows.iter().map(|r| r.pid).collect::<Vec<_>>()))
             .estimated_item_size(px(COLLAPSED_ROW))
-            .element_ref(&list)
+            .element_ref(&list_ref)
             .on_layout(move |_: &Bounds<Points>| {
                 // `try_`: a page being taken down still reports a layout.
                 if let Some(Some(ix)) = reveal.try_get() {
                     reveal.set(None);
-                    list.scroll_to_index(ix as u32, Percentage(0.), px(0.), false);
+                    list_ref.scroll_to_index(ix as u32, Percentage(0.), px(0.), false);
                 }
             })
             .flex_1(),
@@ -550,9 +551,9 @@ fn avg_chip() -> View {
 /// The filter to the abnormal processes alone, shown only while there
 /// are any.
 fn abnormal_filter(only: Memo<bool>, count: Memo<usize>) -> AnyElement {
-    nsh_base::button()
+    toggle()
         .flex_none()
-        .selected(move || only.get())
+        .pressed(move || only.get())
         .rounded_full()
         .border(px(1.))
         .border_color(theme::color(|| palette::accent_wash(45)))
@@ -574,7 +575,7 @@ fn abnormal_filter(only: Memo<bool>, count: Memo<usize>) -> AnyElement {
         .focus_visible(widgets::focus_ring)
         .px(px(7.))
         .py(px(1.))
-        .on_press(|| store::update(|state, fx| state.toggle_only_abnormal(fx)))
+        .on_change(move |_: &bool| store::update(|state, fx| state.toggle_only_abnormal(fx)))
         .child(
             text(move || t!("processes.abnormal_filter", count = count.get()).to_string())
                 .text_size(px(9.))
@@ -642,7 +643,7 @@ fn abnormal_row(a: ReadSignal<Abnormal>) -> AnyElement {
         .child(
             view()
                 .flex_row()
-                .items_baseline()
+                .items_end()
                 .justify_between()
                 .gap(px(8.))
                 .child(
@@ -768,7 +769,7 @@ fn process_row(row: Memo<Row>, live: Live, full: bool) -> AnyElement {
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_baseline()
+                                        .items_end()
                                         .justify_between()
                                         .gap(px(8.))
                                         .child(widgets::name_tailed(

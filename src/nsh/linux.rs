@@ -24,9 +24,9 @@
 use crate::metrics::{self, CollectorPace};
 use crate::nsh::lockscreen::LockSetup;
 use crate::nsh::panel::Panel;
-use crate::nsh::root::{self, AuxWindow, FolderPick, HostAction};
+use crate::nsh::root::{self, AuxWindow, HostAction};
 use crate::nsh::settings::{self, Settings};
-use crate::nsh::storage::{self, Storage};
+use crate::nsh::storage::Storage;
 use crate::nsh::{lock_linux, store, theme};
 use crate::state::{self, Tab, ZStatsAppState};
 use crate::tray::{self, TrayAction};
@@ -153,7 +153,6 @@ pub fn run() {
                 }
             }
             HostAction::Restyle => restyle(),
-            HostAction::PickFolder(pick) => pick_folder(pick),
             HostAction::RequestScreenLock => request_screen_lock(),
             HostAction::EngageScreenLock => {
                 close_aux(AuxWindow::LockSetup);
@@ -165,7 +164,6 @@ pub fn run() {
                     store::changed();
                 }
             }
-            HostAction::LockSurfaceReady => {}
             HostAction::RequestTouchId => {}
             HostAction::SwitchToSystemLock => {}
         }));
@@ -692,51 +690,6 @@ fn aux_parts(aux: AuxWindow) -> ((f32, f32), String, nsh_core::element::Root) {
             i18n::tr("lock.title"),
             root::make::<LockSetup>(),
         ),
-    }
-}
-
-/// The desktop's folder chooser for `pick` (`gtk::FileDialog`, through
-/// the portal where there is one): one folder, or several for the
-/// exclusions, over the disk-space window.
-fn pick_folder(pick: FolderPick) {
-    let parent = AUX.with_borrow(|open| {
-        open[slot(AuxWindow::Storage)]
-            .as_ref()
-            .map(|a| a.window.clone())
-    });
-    let prompt = storage::pick_prompt(pick);
-    let dialog = gtk::FileDialog::builder()
-        .title(prompt.as_str())
-        .accept_label(prompt.as_str())
-        .modal(true)
-        .build();
-    if pick == FolderPick::Exclude {
-        dialog.select_multiple_folders(
-            parent.as_ref(),
-            gtk::gio::Cancellable::NONE,
-            move |result| {
-                if let Ok(list) = result {
-                    let paths = (0..list.n_items())
-                        .filter_map(|i| list.item(i))
-                        .filter_map(|item| item.downcast::<gtk::gio::File>().ok())
-                        .filter_map(|file| file.path())
-                        .collect();
-                    storage::picked(pick, paths);
-                }
-            },
-        );
-    } else {
-        dialog.select_folder(
-            parent.as_ref(),
-            gtk::gio::Cancellable::NONE,
-            move |result| {
-                if let Ok(file) = result
-                    && let Some(path) = file.path()
-                {
-                    storage::picked(pick, vec![path]);
-                }
-            },
-        );
     }
 }
 

@@ -46,9 +46,6 @@ pub enum HostAction {
     /// language, the panel's opacity: every window's root is made again
     /// ([`make`]), and the menus and the tray follow.
     Restyle,
-    /// The system's folder panel, for what [`FolderPick`] says; NSH has
-    /// none of its own.
-    PickFolder(FolderPick),
     /// Requests desktop locking: engages immediately when a long-term
     /// password is saved (and Accessibility is granted on macOS), or opens
     /// `AuxWindow::LockSetup` otherwise.
@@ -56,25 +53,10 @@ pub enum HostAction {
     /// Engages the full-screen desktop lock overlay after the password has
     /// been armed in `screenlock`.
     EngageScreenLock,
-    /// Clears NSH's opaque surface ground layer on the primary lock overlay
-    /// so the macOS frosted `NSVisualEffectView` shows through.
-    LockSurfaceReady,
     /// Triggers the Touch ID prompt from the lock overlay button on macOS.
     RequestTouchId,
     /// Switches from zstats's desktop lock to the native macOS lock screen.
     SwitchToSystemLock,
-}
-
-/// What a folder picked in the system's panel is for (the disk-space
-/// window).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FolderPick {
-    /// The analysis's scope: picking selects, the run chip walks.
-    Analysis,
-    /// Folders the analysis leaves out — several at once.
-    Exclude,
-    /// Where to look for duplicates: picking is the ask, the search runs.
-    Dupes,
 }
 
 /// The auxiliary windows beside the panel.

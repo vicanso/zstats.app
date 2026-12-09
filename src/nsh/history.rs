@@ -21,6 +21,8 @@ use crate::nsh::{store, theme};
 use crate::rows;
 use crate::state::{HistoryRange, HistorySort, ZStatsAppState};
 use crate::{i18n, palette};
+use nsh_base::{toggle, toggle_group};
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 
@@ -275,7 +277,8 @@ fn lens_title(live: Live, title: Memo<String>) -> AnyElement {
 /// `lists::LIST_HEADER` stays fixed).
 fn controls(live: Live) -> AnyElement {
     let range = live.memo(ZStatsAppState::history_range);
-    let segmented = view()
+    let segmented = toggle_group()
+        .axis(Some(Axis::Horizontal))
         .flex_row()
         .h(px(19.))
         .items_center()
@@ -288,9 +291,9 @@ fn controls(live: Live) -> AnyElement {
                 .into_iter()
                 .map(|choice| {
                     let on = move || range.get() == choice;
-                    nsh_base::button()
+                    toggle()
                         .flex_none()
-                        .selected(on)
+                        .pressed(on)
                         .h(px(16.))
                         .px(px(6.))
                         .items_center()
@@ -320,7 +323,7 @@ fn controls(live: Live) -> AnyElement {
                         .duration(120.)
                         .active(|s| s.opacity(0.78))
                         .focus_visible(widgets::focus_ring)
-                        .on_press(move || {
+                        .on_change(move |_: &bool| {
                             store::update(|state, fx| state.set_history_range(choice, fx))
                         })
                         .child(
@@ -500,7 +503,7 @@ fn history_row(row: Memo<Row>) -> AnyElement {
 fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> View {
     view()
         .flex_row()
-        .items_baseline()
+        .items_end()
         .justify_between()
         .gap(px(8.))
         .child(
@@ -508,7 +511,7 @@ fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> 
                 .flex_row()
                 .flex_1()
                 .min_w(px(0.))
-                .items_baseline()
+                .items_end()
                 .gap(px(5.))
                 .child(widgets::name(move || name.get(), 12., FontWeight::MEDIUM))
                 .child(when(
@@ -526,7 +529,7 @@ fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> 
             view()
                 .flex_row()
                 .flex_none()
-                .items_baseline()
+                .items_end()
                 .gap(px(3.))
                 .child(
                     text(move || row.with(|r| r.headline.clone()))

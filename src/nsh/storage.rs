@@ -11,8 +11,8 @@
 //! map is made again on every click.
 //!
 //! The tab strip stays put, and so does each card's head: only the
-//! result scrolls, inside the card's border. A folder is picked in the
-//! system's panel, which the host opens (`HostAction::PickFolder`).
+//! result scrolls, inside the card's border. A folder is picked through
+//! NSH's native file dialog (`nsh_core::prelude::pick_paths`).
 //!
 //! Its keys are the gpui window's: `mod+1` and `mod+2` pick the tab,
 //! `mod+r` runs the tab's walk again, Escape closes (and `mod+w`, through
@@ -23,7 +23,7 @@ use crate::cleanhints;
 use crate::dirmap::{self, Crumb, Kids, NARROW_MAP_H, Paint, Tile};
 use crate::diskscan::{self, DirHit};
 use crate::dupes::DupeScope;
-use crate::nsh::root::{self, AuxWindow, FolderPick, HostAction, Live};
+use crate::nsh::root::{self, AuxWindow, HostAction, Live};
 use crate::nsh::widgets::{self, CLEAR};
 use crate::nsh::{chrome, store, theme};
 use crate::state::{DiskAnalysis, DupeSearch, Expansion, StorageTab, ZStatsAppState};
@@ -31,11 +31,17 @@ use crate::storagepage::{
     self, DUPE_FILES_SHOWN, HEAD_PT, META_PT, Preset, ROW_PT, SIDE_BY_SIDE_MIN_W, SIDE_W,
 };
 use crate::{active, color, finder, format, i18n, opener, palette, prefs};
-use nsh_base::{TooltipElement, checkbox, input, tab, tabs};
+use nsh_base::{
+    TooltipElement, checkbox, collapsible, input, tab, tabs, toggle, toggle_group, toolbar,
+    toolbar_separator,
+};
+use nsh_core::file_dialog::OpenDialog;
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 use std::env;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Above the tab strip and around the tab's card (`gpui_app`'s
 /// `AUX_BODY_PAD`).
@@ -62,8 +68,29 @@ const INDENT_STEP: f32 = 13.;
 /// The widest a file or folder name may grow before it, too, truncates.
 const NAME_MAX: f32 = 240.;
 
+/// What a folder picked in the system's panel is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FolderPick {
+    /// The analysis's scope: picking selects, the run chip walks.
+    Analysis,
+    /// Folders the analysis leaves out — several at once.
+    Exclude,
+    /// Where to look for duplicates: picking is the ask, the search runs.
+    Dupes,
+}
+
+static PICKING: AtomicBool = AtomicBool::new(false);
+
+struct PickingGuard;
+
+impl Drop for PickingGuard {
+    fn drop(&mut self) {
+        PICKING.store(false, Ordering::Release);
+    }
+}
+
 /// The words the system's folder panel confirms with, for `pick`.
-pub fn pick_prompt(pick: FolderPick) -> String {
+fn pick_prompt(pick: FolderPick) -> String {
     i18n::tr(match pick {
         FolderPick::Analysis => "disk.ana_pick_go",
         FolderPick::Exclude => "disk.ana_exclude_pick_go",
@@ -71,8 +98,8 @@ pub fn pick_prompt(pick: FolderPick) -> String {
     })
 }
 
-/// What the host's folder panel answered, for `pick`. Any thread.
-pub fn picked(pick: FolderPick, paths: Vec<PathBuf>) {
+/// What the system's folder panel answered, for `pick`.
+fn picked(pick: FolderPick, paths: Vec<PathBuf>) {
     match pick {
         FolderPick::Analysis => {
             if let Some(root) = paths.into_iter().next() {
@@ -90,6 +117,30 @@ pub fn picked(pick: FolderPick, paths: Vec<PathBuf>) {
             }
         }
     }
+}
+
+fn open_folder_picker(pick: FolderPick) {
+    if PICKING
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+        .is_err()
+    {
+        return;
+    }
+    let prompt = pick_prompt(pick);
+    let mut dialog = OpenDialog::folders()
+        .multiple(pick == FolderPick::Exclude)
+        .button_label(prompt.clone());
+    if !cfg!(target_os = "macos") {
+        dialog = dialog.title(prompt);
+    }
+    spawn(async move {
+        let _guard = PickingGuard;
+        match pick_paths(dialog).await {
+            Ok(Some(paths)) if !paths.is_empty() => picked(pick, paths),
+            Ok(_) => {}
+            Err(e) => tracing::warn!("folder picker failed: {e}"),
+        }
+    });
 }
 
 #[component]
@@ -251,6 +302,7 @@ fn strip(shown: StorageTab, busy: Memo<(bool, bool)>) -> AnyElement {
         )
         .child(
             tabs()
+                .orientation(Some(Axis::Horizontal))
                 .flex_row()
                 .gap(px(18.))
                 .children(StorageTab::ALL.into_iter().map(cell).collect::<Vec<_>>()),
@@ -529,24 +581,31 @@ fn run_chip_with(
     }
 }
 
-/// A toolbar chip (`storage::toolbar_chip`): lit in the raised fill, the
-/// others muted until hovered. `on_press` is `None` while it is inert.
+/// A toolbar chip (`storage::toolbar_chip`): lit in the raised fill when
+/// `lit`, muted until hovered otherwise; `on` drives `aria-pressed`.
+/// `on_press` is `None` while it is inert.
 fn toolbar_chip(
     content: AnyElement,
     on: bool,
+    lit: bool,
     tip: Option<TooltipElement>,
     on_press: Option<Box<dyn Fn()>>,
 ) -> AnyElement {
-    let mut chip = nsh_base::button()
+    let mut chip = toggle()
         .flex_none()
+        .pressed(on)
         .rounded(px(5.))
         .px(px(6.))
         .py(px(2.))
         .bg(theme::color(move || {
-            if on { palette::surface_raised() } else { CLEAR }
+            if lit {
+                palette::surface_raised()
+            } else {
+                CLEAR
+            }
         }))
         .hover(move |s| {
-            if on {
+            if lit {
                 s
             } else {
                 s.bg(theme::color(palette::surface_raised))
@@ -559,7 +618,9 @@ fn toolbar_chip(
             .duration(120.)
             .active(|s| s.opacity(0.76))
             .focus_visible(widgets::focus_ring)
-            .on_press(press);
+            .on_change(move |_: &bool| press());
+    } else {
+        chip = chip.disabled(true);
     }
     match tip {
         Some(tip) => view().flex_none().tooltip(tip).child(chip).into_element(),
@@ -590,7 +651,7 @@ fn section_heading(title: String, meta: Option<String>, right: Option<AnyElement
         .flex_row()
         .flex_shrink(1.)
         .min_w(px(0.))
-        .items_baseline()
+        .items_end()
         .gap(px(8.))
         .child(
             text(title)
@@ -632,7 +693,7 @@ fn size_text(bytes: u64) -> AnyElement {
     view()
         .flex_row()
         .flex_none()
-        .items_baseline()
+        .items_end()
         .gap(px(2.))
         .child(
             text(value.to_owned())
@@ -663,7 +724,7 @@ fn path_label(shown: &str, tip: String, size: f32) -> AnyElement {
         .flex_row()
         .flex_1()
         .min_w(px(0.))
-        .items_baseline()
+        .items_end()
         .tooltip(widgets::wrap_tooltip(tip));
     if !prefix.is_empty() {
         row = row.child(
@@ -948,16 +1009,15 @@ fn dupes_header(h: &DupesHead) -> AnyElement {
 fn dupes_scope_row(h: &DupesHead) -> AnyElement {
     let running = h.running;
     let picked = h.folder.is_some();
-    let mut row = view()
+    let mut scope_group = toggle_group()
+        .axis(Some(Axis::Horizontal))
         .flex_row()
         .flex_wrap()
         .items_center()
         .gap(px(4.))
-        .px(px(INSET))
-        .pb(px(8.))
-        .opacity(if running { 0.45 } else { 1. })
         .child(toolbar_chip(
             chip_words(i18n::tr("disk.ana_preset_home"), !picked).into_element(),
+            !picked,
             !picked,
             Some(widgets::wrap_tooltip(i18n::tr("disk.dup_scope_home_tip"))),
             (picked && !running).then(|| {
@@ -965,26 +1025,35 @@ fn dupes_scope_row(h: &DupesHead) -> AnyElement {
             }),
         ));
     if let Some(folder) = h.folder.clone() {
-        row = row.child(toolbar_chip(
+        scope_group = scope_group.child(toolbar_chip(
             view()
                 .max_w(px(220.))
                 .child(chip_words(folder, true))
                 .into_element(),
             true,
+            true,
             Some(widgets::wrap_tooltip(i18n::tr("disk.dup_scope_folder_tip"))),
             None,
         ));
     }
-    row.child(widgets::ghost_icon(
-        CustomIconName::FolderOpen,
-        widgets::wrap_tooltip(i18n::tr("disk.dup_pick_hint")),
-        move || {
-            if !running {
-                root::ask(HostAction::PickFolder(FolderPick::Dupes));
-            }
-        },
-    ))
-    .into_element()
+    toolbar()
+        .flex_wrap()
+        .items_center()
+        .gap(px(4.))
+        .px(px(INSET))
+        .pb(px(8.))
+        .opacity(if running { 0.45 } else { 1. })
+        .child(scope_group)
+        .child(widgets::ghost_icon(
+            CustomIconName::FolderOpen,
+            widgets::wrap_tooltip(i18n::tr("disk.dup_pick_hint")),
+            move || {
+                if !running {
+                    open_folder_picker(FolderPick::Dupes);
+                }
+            },
+        ))
+        .into_element()
 }
 
 /// "Frees 203 MB", or that a group of clones frees nothing.
@@ -1000,7 +1069,7 @@ fn frees_label(bytes: u64) -> AnyElement {
     view()
         .flex_row()
         .flex_none()
-        .items_baseline()
+        .items_end()
         .gap(px(5.))
         .child(
             text(i18n::tr("disk.dup_frees"))
@@ -1072,7 +1141,7 @@ fn dupe_group(group: Group, last: bool) -> AnyElement {
         .child(
             view()
                 .flex_row()
-                .items_baseline()
+                .items_end()
                 .gap(px(8.))
                 .child(
                     text(name)
@@ -1319,8 +1388,8 @@ fn analysis_card(
         )
     });
     let dim = computed(move || head.with(|h| matches!(h.phase, Phase::Result { dim: true, .. })));
-    let drawer =
-        computed(move || head.with(|h| (h.exclude_open && !h.running).then(|| h.excludes.clone())));
+    let exclude_open = computed(move || head.with(|h| h.exclude_open && !h.running));
+    let excludes = computed(move || head.with(|h| h.excludes.clone()));
     let notes = computed(move || head.with(|h| (h.fda.clone(), h.mismatch.clone())));
     dynamic(move || {
         let (phase, wide) = shape.get();
@@ -1331,11 +1400,13 @@ fn analysis_card(
             })
             .into_element(),
             dynamic(move || head.with(analysis_toolbar)).into_element(),
-            dynamic(move || match drawer.get() {
-                Some(entries) => exclude_drawer(&entries),
-                None => view().into_element(),
-            })
-            .into_element(),
+            collapsible()
+                .open(exclude_open)
+                .reveal(true)
+                .content(dynamic(move || {
+                    excludes.with(|entries| exclude_drawer(entries))
+                }))
+                .into_element(),
         ];
         let notes = move || {
             dynamic(move || {
@@ -1541,17 +1612,16 @@ fn analysis_header(h: &AnaHead) -> Option<AnyElement> {
 fn analysis_toolbar(h: &AnaHead) -> AnyElement {
     let running = h.running;
     let press = |act: Box<dyn Fn()>| (!running).then_some(act);
-    let mut row = view()
+    let mut presets = toggle_group()
+        .axis(Some(Axis::Horizontal))
         .flex_row()
         .flex_wrap()
         .items_center()
-        .gap(px(4.))
-        .px(px(INSET))
-        .pb(px(8.))
-        .opacity(if running { 0.45 } else { 1. });
+        .gap(px(4.));
     for (preset, on) in h.presets.iter().copied() {
-        row = row.child(toolbar_chip(
+        presets = presets.child(toolbar_chip(
             chip_words(preset.label(), on).into_element(),
+            on,
             on,
             Some(widgets::wrap_tooltip(preset.tip())),
             press(Box::new(move || {
@@ -1560,73 +1630,84 @@ fn analysis_toolbar(h: &AnaHead) -> AnyElement {
         ));
     }
     if let Some(custom) = h.custom.clone() {
-        row = row.child(toolbar_chip(
+        presets = presets.child(toolbar_chip(
             view()
                 .max_w(px(140.))
                 .child(chip_words(custom, true))
                 .into_element(),
             true,
+            true,
             None,
             None,
         ));
     }
-    row = row.child(widgets::ghost_icon(
-        CustomIconName::FolderOpen,
-        widgets::wrap_tooltip(i18n::tr("disk.ana_pick_hint")),
-        move || {
-            if !running {
-                root::ask(HostAction::PickFolder(FolderPick::Analysis));
-            }
-        },
-    ));
-    row = row.child(
-        view()
-            .flex_none()
-            .w(px(1.))
-            .h(px(12.))
-            .mx(px(4.))
-            .bg(theme::color(palette::border)),
-    );
-    row = row.child(toolbar_chip(
-        chip_words(h.exclude.clone(), h.exclude_open).into_element(),
-        h.exclude_open,
-        Some(widgets::wrap_tooltip(i18n::tr("disk.ana_exclude_note"))),
-        press(Box::new(|| {
-            store::update(|state, fx| state.toggle_analysis_exclude(fx))
-        })),
-    ));
     // The daily check: a dot for on or off, its state on hover.
     let on = h.watch;
     let status = h.watch_status.clone();
-    row.child(toolbar_chip(
-        view()
-            .flex_row()
-            .items_center()
-            .gap(px(5.))
-            .child(
-                view()
-                    .flex_none()
-                    .w(px(6.))
-                    .h(px(6.))
-                    .rounded_full()
-                    .border(px(if on { 0. } else { 1. }))
-                    .border_color(theme::color(palette::text_dim))
-                    .bg(theme::color(
-                        move || if on { palette::text_muted() } else { CLEAR },
-                    )),
-            )
-            .child(chip_words(i18n::tr("disk.watch"), false))
-            .into_element(),
-        false,
-        Some(widgets::tooltip_lines(move || {
-            vec![status.clone(), i18n::tr("disk.watch_tip")]
-        })),
-        press(Box::new(move || {
-            prefs::set_disk_watch(!on);
-            store::changed();
-        })),
-    ))
-    .into_element()
+    toolbar()
+        .flex_wrap()
+        .items_center()
+        .gap(px(4.))
+        .px(px(INSET))
+        .pb(px(8.))
+        .opacity(if running { 0.45 } else { 1. })
+        .child(presets)
+        .child(widgets::ghost_icon(
+            CustomIconName::FolderOpen,
+            widgets::wrap_tooltip(i18n::tr("disk.ana_pick_hint")),
+            move || {
+                if !running {
+                    open_folder_picker(FolderPick::Analysis);
+                }
+            },
+        ))
+        .child(
+            toolbar_separator()
+                .flex_none()
+                .w(px(1.))
+                .h(px(12.))
+                .mx(px(4.))
+                .bg(theme::color(palette::border)),
+        )
+        .child(toolbar_chip(
+            chip_words(h.exclude.clone(), h.exclude_open).into_element(),
+            h.exclude_open,
+            h.exclude_open,
+            Some(widgets::wrap_tooltip(i18n::tr("disk.ana_exclude_note"))),
+            press(Box::new(|| {
+                store::update(|state, fx| state.toggle_analysis_exclude(fx))
+            })),
+        ))
+        .child(toolbar_chip(
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(5.))
+                .child(
+                    view()
+                        .flex_none()
+                        .w(px(6.))
+                        .h(px(6.))
+                        .rounded_full()
+                        .border(px(if on { 0. } else { 1. }))
+                        .border_color(theme::color(palette::text_dim))
+                        .bg(theme::color(
+                            move || if on { palette::text_muted() } else { CLEAR },
+                        )),
+                )
+                .child(chip_words(i18n::tr("disk.watch"), false))
+                .into_element(),
+            on,
+            false,
+            Some(widgets::tooltip_lines(move || {
+                vec![status.clone(), i18n::tr("disk.watch_tip")]
+            })),
+            press(Box::new(move || {
+                prefs::set_disk_watch(!on);
+                store::changed();
+            })),
+        ))
+        .into_element()
 }
 
 /// Directories the walk leaves alone: a chip each, the field to add one
@@ -1733,7 +1814,7 @@ fn exclude_drawer(entries: &[(String, bool)]) -> AnyElement {
                 .child(widgets::ghost_icon(
                     CustomIconName::FolderOpen,
                     widgets::wrap_tooltip(i18n::tr("disk.ana_exclude_pick")),
-                    || root::ask(HostAction::PickFolder(FolderPick::Exclude)),
+                    || open_folder_picker(FolderPick::Exclude),
                 )),
         )
         .into_element()

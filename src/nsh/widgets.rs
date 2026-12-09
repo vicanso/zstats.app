@@ -25,8 +25,8 @@ use crate::nsh::root::{self, CARD_PAD};
 use crate::nsh::theme;
 use crate::{format, i18n, palette};
 use nsh_base::{
-    MenuEvent, MenuItemElement, ProgressElement, TooltipElement, alert_dialog, menu, menu_item,
-    progress, toggle, tooltip,
+    MenuEvent, MenuItemElement, ProgressElement, TooltipElement, alert_dialog, avatar, menu,
+    menu_item, progress, toggle, tooltip,
 };
 use nsh_core::element::{ImageSrc, StyleRefinement};
 use nsh_core::prelude::*;
@@ -99,38 +99,33 @@ pub fn record_mark(pid: u32, name: &str, title: &str) -> AnyElement {
 }
 
 fn mark(icon: Option<Icon>, title: &str) -> AnyElement {
-    match icon {
-        Some(icon) => image(SharedString::from(icon.data_uri))
-            .flex_none()
-            .w(px(MARK_SIZE))
-            .h(px(MARK_SIZE))
-            .into_element(),
-        None => monogram(title),
-    }
-}
-
-/// The letter a row falls back to, in a small tile where an icon would be.
-fn monogram(name: &str) -> AnyElement {
-    let letter: String = name
+    let letter: String = title
         .chars()
         .find(|c| c.is_alphanumeric())
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
-    view()
+    let mut el = avatar()
         .flex_none()
         .w(px(MARK_SIZE))
         .h(px(MARK_SIZE))
-        .items_center()
-        .justify_center()
-        .rounded(px(6.))
-        .bg(theme::color(palette::track))
-        .child(
+        .accessibility_label(Some(SharedString::from("")))
+        .fallback_delay(f64::INFINITY)
+        .fallback_style(|s| {
+            s.items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .bg(theme::color(palette::track))
+        })
+        .fallback(
             text(letter)
                 .text_size(px(11.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme::color(palette::text_muted)),
-        )
-        .into_element()
+        );
+    if let Some(icon) = icon {
+        el = el.src(Some(ImageSrc::from(SharedString::from(icon.data_uri))));
+    }
+    el.into_element()
 }
 
 /// A quiet ⓘ beside a card's title, carrying an explanation on hover
@@ -398,7 +393,11 @@ pub fn name_tailed(
         .flex_row()
         .flex_1()
         .min_w(px(0.))
-        .items_baseline()
+        // Box-bottom alignment rather than `items_baseline`: nsh-core 0.9.0's
+        // `cull::measure_for_real` exits early when a deferred `<Text>` hits
+        // `MeasureCache` (`cx.estimated == false`) without computing
+        // `first_baseline`, shifting cached rows by ~5pt inside scroll views.
+        .items_end()
         .gap(px(4.))
         .tooltip(live_tooltip(full).disabled(move || !long()))
         .child(
@@ -523,10 +522,10 @@ fn ghost_hover() -> Rgba {
 /// A card's "show more" toggle (`sensors::more_chip` and its siblings):
 /// outlined while off, the chip's fill while on, and a hover only while
 /// off — the "on" fill is the state.
-pub fn more_chip(label: String, showing: bool, toggle: fn()) -> AnyElement {
-    nsh_base::button()
+pub fn more_chip(label: String, showing: bool, on_toggle: fn()) -> AnyElement {
+    toggle()
         .flex_none()
-        .selected(showing)
+        .pressed(showing)
         .rounded_full()
         .border(px(1.))
         .border_color(theme::color(move || {
@@ -553,7 +552,7 @@ pub fn more_chip(label: String, showing: bool, toggle: fn()) -> AnyElement {
         .focus_visible(focus_ring)
         .px(px(7.))
         .py(px(1.))
-        .on_press(toggle)
+        .on_change(move |_: &bool| on_toggle())
         .child(
             text(label)
                 .text_size(px(9.))
@@ -621,7 +620,7 @@ fn headline(
     view()
         .flex_row()
         .flex_none()
-        .items_baseline()
+        .items_end()
         .gap(px(gap))
         .child(
             text(value)
@@ -748,7 +747,7 @@ pub fn kv_pair(
     view()
         .flex_row()
         .flex_none()
-        .items_baseline()
+        .items_end()
         .gap(px(8.))
         .child(
             text(key.into())

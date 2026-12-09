@@ -27,8 +27,10 @@ use crate::state::{CachesSync, HintsSync, TemplateSync, WebhookTest, ZStatsAppSt
 use crate::{about, alerttpl, appicon, autostart, cachepreset, cleanhints, color, i18n, opener};
 use crate::{palette, proxy, updater, watch, webhook};
 use nsh_base::{
-    ButtonElement, TextViewLinkPressEvent, TextViewPart, TextViewParts, input, tab, tabs,
+    ButtonElement, TextViewLinkPressEvent, TextViewPart, TextViewParts, collapsible, input, tab,
+    tabs, toggle, toggle_group,
 };
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -125,6 +127,7 @@ fn nav(live: Live, current: Signal<SettingsSection>) -> AnyElement {
 fn nav_items(current: Signal<SettingsSection>, nudge: Memo<bool>) -> AnyElement {
     let shown = current.get();
     tabs()
+        .orientation(Some(Axis::Vertical))
         .flex_none()
         .w(px(NAV_W))
         .h_full()
@@ -461,75 +464,72 @@ fn desktop_lock_card(live: Live) -> AnyElement {
         ))
         .into_element();
 
-    let editor = when(
-        move || editing.get(),
-        move || {
-            let border_b = if cfg!(target_os = "macos") { 1. } else { 0. };
-            view()
-                .px(px(ROW_PAD_X))
-                .pt(px(8.))
-                .pb(px(10.))
-                .gap(px(6.))
-                .border_b(px(border_b))
-                .border_color(theme::color(palette::border_subtle))
-                .child(
-                    view()
-                        .flex_row()
-                        .gap(px(6.))
-                        .child(
-                            lock_input(i18n::tr("lock.password_placeholder"), pw, true, None)
-                                .return_key_type(ReturnKeyType::Next)
-                                .submit_behavior(SubmitBehavior::Submit)
-                                .on_change(move |t: &str| {
-                                    pw.set(t.to_owned());
-                                    err.set(None);
-                                })
-                                .on_submit(move |_: &str| confirm_ref.focus()),
-                        )
-                        .child(
-                            lock_input(
-                                i18n::tr("lock.confirm_placeholder"),
-                                confirm,
-                                false,
-                                Some(&confirm_ref),
-                            )
-                            .return_key_type(ReturnKeyType::Go)
+    let border_b = if cfg!(target_os = "macos") { 1. } else { 0. };
+    let editor = collapsible().open(editing).reveal(true).content(
+        view()
+            .px(px(ROW_PAD_X))
+            .pt(px(8.))
+            .pb(px(10.))
+            .gap(px(6.))
+            .border_b(px(border_b))
+            .border_color(theme::color(palette::border_subtle))
+            .child(
+                view()
+                    .flex_row()
+                    .gap(px(6.))
+                    .child(
+                        lock_input(i18n::tr("lock.password_placeholder"), pw, true, None)
+                            .return_key_type(ReturnKeyType::Next)
+                            .submit_behavior(SubmitBehavior::Submit)
                             .on_change(move |t: &str| {
-                                confirm.set(t.to_owned());
+                                pw.set(t.to_owned());
                                 err.set(None);
                             })
-                            .on_submit(move |_: &str| save_edit()),
-                        ),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(8.))
-                        .child(view().flex_1().min_w(px(0.)).child(when(
-                            move || err.get().is_some(),
-                            move || {
-                                text(move || err.get().map(i18n::tr).unwrap_or_default())
-                                    .text_size(px(11.))
-                                    .line_height(widgets::line(11.))
-                                    .text_color(theme::color(palette::accent_light))
-                            },
-                        )))
-                        .child(
-                            view()
-                                .flex_row()
-                                .flex_none()
-                                .gap(px(4.))
-                                .child(card_chip(i18n::tr("common.cancel"), false, cancel_edit))
-                                .child(card_chip(
-                                    i18n::tr("config.lock_password_save_btn"),
-                                    false,
-                                    save_edit,
-                                )),
-                        ),
-                )
-        },
+                            .on_submit(move |_: &str| confirm_ref.focus()),
+                    )
+                    .child(
+                        lock_input(
+                            i18n::tr("lock.confirm_placeholder"),
+                            confirm,
+                            false,
+                            Some(&confirm_ref),
+                        )
+                        .return_key_type(ReturnKeyType::Go)
+                        .on_change(move |t: &str| {
+                            confirm.set(t.to_owned());
+                            err.set(None);
+                        })
+                        .on_submit(move |_: &str| save_edit()),
+                    ),
+            )
+            .child(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(view().flex_1().min_w(px(0.)).child(when(
+                        move || err.get().is_some(),
+                        move || {
+                            text(move || err.get().map(i18n::tr).unwrap_or_default())
+                                .text_size(px(11.))
+                                .line_height(widgets::line(11.))
+                                .text_color(theme::color(palette::accent_light))
+                        },
+                    )))
+                    .child(
+                        view()
+                            .flex_row()
+                            .flex_none()
+                            .gap(px(4.))
+                            .child(card_chip(i18n::tr("common.cancel"), false, cancel_edit))
+                            .child(card_chip(
+                                i18n::tr("config.lock_password_save_btn"),
+                                false,
+                                save_edit,
+                            )),
+                    ),
+            ),
     );
 
     let mut card = widgets::list_shell()
@@ -549,7 +549,8 @@ fn desktop_lock_card(live: Live) -> AnyElement {
         .child(editor);
 
     if cfg!(target_os = "macos") {
-        let mode_chips = nsh_base::toggle_group()
+        let mode_chips = toggle_group()
+            .axis(Some(Axis::Horizontal))
             .flex_row()
             .flex_none()
             .gap(px(4.))
@@ -737,7 +738,8 @@ fn pref_row<T: Copy + PartialEq + 'static>(
     row(
         label,
         tip,
-        nsh_base::toggle_group()
+        toggle_group()
+            .axis(Some(Axis::Horizontal))
             .flex_row()
             .flex_none()
             .gap(px(4.))
@@ -795,7 +797,8 @@ fn stacked_row(label: String, tip: String, chips: Vec<AnyElement>, last: bool) -
                 .child(widgets::info_icon(widgets::wrap_tooltip(tip))),
         )
         .child(
-            nsh_base::toggle_group()
+            toggle_group()
+                .axis(Some(Axis::Horizontal))
                 .flex_row()
                 .flex_wrap()
                 .mt(px(6.))
@@ -1143,16 +1146,23 @@ fn threshold_row(row: ThresholdRow, last: bool) -> AnyElement {
                 )
                 .child(figures),
         )
-        .child(view().flex_row().mt(px(6.)).gap(px(4.)).children(chips))
+        .child(
+            toggle_group()
+                .axis(Some(Axis::Horizontal))
+                .flex_row()
+                .mt(px(6.))
+                .gap(px(4.))
+                .children(chips),
+        )
         .into_element()
 }
 
 /// A preset under a rule (`config::setting_chips`): the option chip's
 /// look, a little tighter.
 fn setting_chip(label: String, on: bool, act: impl Fn() + 'static) -> AnyElement {
-    nsh_base::button()
+    toggle()
         .flex_none()
-        .selected(on)
+        .pressed(on)
         .rounded_full()
         .border(px(1.))
         .border_color(theme::color(move || palette::choice_line(on)))
@@ -1164,7 +1174,7 @@ fn setting_chip(label: String, on: bool, act: impl Fn() + 'static) -> AnyElement
         .focus_visible(widgets::focus_ring)
         .px(px(7.))
         .py(px(1.))
-        .on_press(act)
+        .on_change(move |_: &bool| act())
         .child(
             text(label)
                 .text_size(px(10.))
@@ -1595,7 +1605,14 @@ fn collection_card(rows: Vec<settingspage::IntervalRow>, max: String) -> AnyElem
                                 .text_color(theme::color(palette::text)),
                         ),
                 )
-                .child(view().flex_row().mt(px(6.)).gap(px(4.)).children(chips))
+                .child(
+                    toggle_group()
+                        .axis(Some(Axis::Horizontal))
+                        .flex_row()
+                        .mt(px(6.))
+                        .gap(px(4.))
+                        .children(chips),
+                )
                 .into_element()
         })
         .collect();
@@ -1637,7 +1654,13 @@ fn collection_card(rows: Vec<settingspage::IntervalRow>, max: String) -> AnyElem
                             "config.max_processes_tip",
                         )))),
                 )
-                .child(view().flex_row().gap(px(4.)).children(max_chips)),
+                .child(
+                    toggle_group()
+                        .axis(Some(Axis::Horizontal))
+                        .flex_row()
+                        .gap(px(4.))
+                        .children(max_chips),
+                ),
         )
         .into_element()
 }

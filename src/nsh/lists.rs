@@ -13,7 +13,8 @@ use crate::nsh::widgets::{self, CLEAR};
 use crate::nsh::{store, theme};
 use crate::state::{Effects, ZStatsAppState};
 use crate::{format, i18n, palette};
-use nsh_base::{TooltipElement, input};
+use nsh_base::{TooltipElement, input, toggle, toggle_group};
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 
@@ -127,7 +128,7 @@ pub fn filter_chip(live: Live, filter: Filter) -> AnyElement {
         .flex_none()
         .tooltip(widgets::wrap_tooltip(i18n::tr(filter.tip)))
         .child(
-            nsh_base::button()
+            toggle()
                 .flex_none()
                 .h(px(19.))
                 .px(px(6.))
@@ -135,7 +136,7 @@ pub fn filter_chip(live: Live, filter: Filter) -> AnyElement {
                 .justify_center()
                 .rounded_full()
                 .border(px(1.))
-                .selected(move || on.get())
+                .pressed(move || on.get())
                 .accessibility_label(Some(SharedString::from(i18n::tr(filter.tip))))
                 .hit_slop(EdgeInsets::all(px(3.)))
                 .border_color(move || {
@@ -172,7 +173,7 @@ pub fn filter_chip(live: Live, filter: Filter) -> AnyElement {
                 .duration(120.)
                 .active(|s| s.opacity(0.76))
                 .focus_visible(widgets::focus_ring)
-                .on_press(move || {
+                .on_change(move |_: &bool| {
                     let open = on.get_untracked();
                     store::update(|state, fx| {
                         if open {
@@ -632,9 +633,9 @@ fn threshold_row(
         .into_iter()
         .map(|(chip_label, value)| {
             let on = move || editor().lit[i].as_deref() == Some(value);
-            nsh_base::button()
+            toggle()
                 .flex_none()
-                .selected(on)
+                .pressed(on)
                 .rounded_full()
                 .border(px(1.))
                 .border_color(move || theme::color(move || palette::choice_line(on())))
@@ -645,7 +646,7 @@ fn threshold_row(
                 .active(|s| s.opacity(0.76))
                 .focus_visible(widgets::focus_ring)
                 .px(px(6.))
-                .on_press(move || {
+                .on_change(move |_: &bool| {
                     let name = editor().name;
                     store::update(|state, fx| {
                         if let Err(e) = state.apply_alert_override(key, &name, value, fx) {
@@ -677,7 +678,8 @@ fn threshold_row(
                 .text_color(theme::color(|| palette::tiny_label(palette::text_dim()))),
         )
         .child(
-            view()
+            toggle_group()
+                .axis(Some(Axis::Horizontal))
                 .flex_row()
                 .flex_1()
                 .min_w(px(0.))

@@ -317,14 +317,14 @@ fn vitals_card(live: Live) -> View {
                 .child(
                     view()
                         .flex_row()
-                        .items_baseline()
+                        .items_end()
                         .justify_between()
                         .gap(px(8.))
                         .child(
                             view()
                                 .flex_row()
                                 .min_w(px(0.))
-                                .items_baseline()
+                                .items_end()
                                 .gap(px(8.))
                                 .child(
                                     text(i18n::tr("overview.processor"))
@@ -348,7 +348,7 @@ fn vitals_card(live: Live) -> View {
                             view()
                                 .flex_row()
                                 .flex_none()
-                                .items_baseline()
+                                .items_end()
                                 .gap(px(1.))
                                 .child(
                                     text(move || v.with(|v| v.cpu.clone()))
@@ -502,7 +502,7 @@ fn share(
     view()
         .flex_row()
         .min_w(px(0.))
-        .items_baseline()
+        .items_end()
         .gap(px(8.))
         .child(
             text(move || read().percent)
@@ -752,7 +752,7 @@ fn app_row(row: ReadSignal<AppRow>) -> AnyElement {
                 .flex_row()
                 .flex_1()
                 .min_w(px(0.))
-                .items_baseline()
+                .items_end()
                 .gap(px(4.))
                 .child(
                     text(move || row.with(|r| format::display_name(&r.title).to_owned()))
@@ -775,7 +775,7 @@ fn app_row(row: ReadSignal<AppRow>) -> AnyElement {
             view()
                 .flex_row()
                 .flex_none()
-                .items_baseline()
+                .items_end()
                 .gap(px(8.))
                 .child(when(
                     move || row.with(|r| r.fill_word),
@@ -1166,7 +1166,7 @@ fn processor_card(live: Live) -> View {
             view()
                 .flex_row()
                 .w_full()
-                .items_baseline()
+                .items_end()
                 .justify_between()
                 .gap(px(10.))
                 .mt(px(4.))
@@ -1183,7 +1183,7 @@ fn processor_card(live: Live) -> View {
                     view()
                         .flex_row()
                         .min_w(px(0.))
-                        .items_baseline()
+                        .items_end()
                         .justify_end()
                         .gap(px(12.))
                         .child(footnote(
@@ -1411,7 +1411,7 @@ fn memory_card(live: Live) -> View {
             view()
                 .flex_row()
                 .w_full()
-                .items_baseline()
+                .items_end()
                 .justify_between()
                 .gap(px(10.))
                 .mt(px(8.))
@@ -1419,7 +1419,7 @@ fn memory_card(live: Live) -> View {
                     view()
                         .flex_row()
                         .flex_none()
-                        .items_baseline()
+                        .items_end()
                         .gap(px(4.))
                         .child(widgets::big_figure(move || m.with(|m| m.used.clone())))
                         .child(
@@ -1480,7 +1480,7 @@ fn memory_card(live: Live) -> View {
                 .flex_row()
                 .w_full()
                 .mt(px(10.))
-                .items_baseline()
+                .items_end()
                 .justify_between()
                 .gap(px(12.))
                 .child(widgets::kv_pair(
@@ -1551,7 +1551,7 @@ fn climb_tag(m: Memo<Memory>) -> View {
     view()
         .flex_row()
         .min_w(px(0.))
-        .items_baseline()
+        .items_end()
         .justify_end()
         .gap(px(6.))
         .tooltip(widgets::tooltip_lines(move || {
@@ -1589,11 +1589,7 @@ fn swap_tag(tag: Memo<Option<SwapTag>>) -> AnyElement {
     let thrashing = computed(move || tag.with(|t| t.as_ref().is_some_and(|t| t.thrashing)));
     let figures = move || tag.with(|t| t.as_ref().map(|t| t.figures.clone()).unwrap_or_default());
     dynamic(move || {
-        let row = view()
-            .flex_row()
-            .min_w(px(0.))
-            .items_baseline()
-            .justify_end();
+        let row = view().flex_row().min_w(px(0.)).items_end().justify_end();
         if thrashing.get() {
             return row
                 .tooltip(widgets::tooltip_lines(move || {

@@ -475,6 +475,7 @@ fn build_overlay_windows(mtm: MainThreadMarker, dimmed: bool) -> OverlayBundle {
                     app_id: "com.github.vicanso.zstats".to_owned(),
                     size: (frame.size.width as i32, frame.size.height as i32),
                     appearance: theme::appearance(),
+                    transparent: true,
                     ..AppOptions::default()
                 },
             );
@@ -487,7 +488,6 @@ fn build_overlay_windows(mtm: MainThreadMarker, dimmed: bool) -> OverlayBundle {
             glass.addSubview(&surface);
             window.setContentView(Some(&glass));
             view.load(root::make::<LockOverlay>().into());
-            clear_app_view_ground(&view);
             primary_view = Some(view);
         } else {
             let tint = NSView::initWithFrame(NSView::alloc(mtm), local);
@@ -572,23 +572,6 @@ fn rebuild_overlays() {
         dispatch2::DispatchQueue::main().exec_async(|| {
             RETIRED.with_borrow_mut(Vec::clear);
         });
-    }
-}
-
-/// Clears NSH's opaque root backing layer on the primary lock overlay view.
-pub fn clear_surface_ground() {
-    LOCK.with_borrow(|slot| {
-        if let Some(lock) = slot
-            && let Some(view) = &lock.primary_view
-        {
-            clear_app_view_ground(view);
-        }
-    });
-}
-
-fn clear_app_view_ground(view: &AppView) {
-    if let Some(layer) = view.view().layer() {
-        layer.setBackgroundColor(None);
     }
 }
 

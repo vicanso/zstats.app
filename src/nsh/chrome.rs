@@ -20,7 +20,11 @@ use crate::nsh::widgets::{self, CLEAR};
 use crate::nsh::{store, theme};
 use crate::state::{Tab, ZStatsAppState};
 use crate::{awake, format, i18n, palette, prefs};
-use nsh_base::{MenuEvent, TooltipElement, button, menu, menu_separator, tab, tabs};
+use nsh_base::{
+    MenuEvent, TooltipElement, button, menu, menu_separator, tab, tabs, toggle, toolbar,
+    toolbar_group,
+};
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
 use std::time::SystemTime;
@@ -114,6 +118,7 @@ pub fn tab_strip(live: Live, active: Memo<Tab>) -> View {
         .pb(px(CARD_GAP))
         .child(
             tabs()
+                .orientation(Some(Axis::Horizontal))
                 .flex_row()
                 .justify_between()
                 .p(px(4.))
@@ -192,21 +197,17 @@ fn tab_cell(this: Tab, active: Memo<Tab>, alerting: Memo<bool>) -> AnyElement {
 
 /// One of the footer's icon buttons: a 32×30 box, the icon at 16, lit
 /// with the active theme item fill while `lit` says so.
-fn footer_button(
+fn footer_control<E: ComponentBuilder + Styled + ParentElement + IntoElement>(
+    el: E,
     icon: impl IntoElement,
     lit: impl Fn() -> bool + Copy + 'static,
-    label: impl Fn() -> String + 'static,
     tip: TooltipElement,
-    on_press: impl Fn() + 'static,
 ) -> AnyElement {
     view()
         .flex_none()
         .tooltip(tip)
         .child(
-            button()
-                .flex_none()
-                .selected(lit)
-                .accessibility_label(move || Some(SharedString::from(label())))
+            el.flex_none()
                 .w(px(32.))
                 .h(px(CELL))
                 .items_center()
@@ -236,10 +237,45 @@ fn footer_button(
                 .duration(120.)
                 .active(|s| s.opacity(0.76))
                 .focus_visible(widgets::focus_ring)
-                .on_press(on_press)
                 .child(icon),
         )
         .into_element()
+}
+
+fn footer_button(
+    icon: impl IntoElement,
+    lit: impl Fn() -> bool + Copy + 'static,
+    label: impl Fn() -> String + 'static,
+    tip: TooltipElement,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    footer_control(
+        button()
+            .selected(lit)
+            .accessibility_label(move || Some(SharedString::from(label())))
+            .on_press(on_press),
+        icon,
+        lit,
+        tip,
+    )
+}
+
+fn footer_toggle(
+    icon: impl IntoElement,
+    lit: impl Fn() -> bool + Copy + 'static,
+    label: impl Fn() -> String + 'static,
+    tip: TooltipElement,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    footer_control(
+        toggle()
+            .pressed(lit)
+            .accessibility_label(move || Some(SharedString::from(label())))
+            .on_change(move |_: &bool| on_press()),
+        icon,
+        lit,
+        tip,
+    )
 }
 
 /// The ink of a footer glyph, lit or not.
@@ -255,7 +291,7 @@ fn footer_ink(lit: bool) -> Rgba {
 /// (available on both macOS and Linux).
 fn lock_button(live: Live) -> AnyElement {
     let locked = live.watch(crate::screenlock::is_active);
-    footer_button(
+    footer_toggle(
         widgets::icon(CustomIconName::Lock, 16., move || footer_ink(locked.get())),
         move || locked.get(),
         || i18n::tr("common.lock_screen"),
@@ -266,14 +302,14 @@ fn lock_button(live: Live) -> AnyElement {
 
 /// What the panel does to itself on the left — Pin, its form, Settings,
 /// the keep-awake cup — and, alone on the right and in words, Quit.
-pub fn footer(live: Live) -> View {
+pub fn footer(live: Live) -> AnyElement {
     let pinned = live.watch(prefs::pinned);
     let detail = live.watch(prefs::overview_detail);
     let nudge = live.memo(|state: &ZStatsAppState| state.update_nudge().map(str::to_owned));
     let template_nudge = live.memo(ZStatsAppState::template_nudge);
     let dotted = move || nudge.get().is_some() || template_nudge.get();
 
-    let pin = footer_button(
+    let pin = footer_toggle(
         widgets::icon(CustomIconName::Pin, 16., move || footer_ink(pinned.get())),
         move || pinned.get(),
         move || {
@@ -359,8 +395,7 @@ pub fn footer(live: Live) -> View {
         }),
         || root::ask(HostAction::Open(AuxWindow::Settings)),
     );
-    let left = view()
-        .flex_row()
+    let left = toolbar_group()
         .items_center()
         .gap(px(4.))
         .child(pin)
@@ -368,8 +403,7 @@ pub fn footer(live: Live) -> View {
         .child(settings)
         .child(keep_awake(live))
         .child(lock_button(live));
-    view()
-        .flex_row()
+    toolbar()
         .flex_none()
         .h(px(FOOTER_HEIGHT))
         .items_center()
@@ -406,6 +440,7 @@ pub fn footer(live: Live) -> View {
                         ),
                 ),
         )
+        .into_element()
 }
 
 /// A length as the menu words it (`views::hold_label`).

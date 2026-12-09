@@ -230,12 +230,10 @@ pub fn run() {
                 }
             }
             HostAction::Restyle => restyle(),
-            HostAction::PickFolder(pick) => windows::pick_folder(pick),
             HostAction::RequestScreenLock => request_screen_lock(),
             HostAction::EngageScreenLock => {
                 let _ = lock_macos::engage();
             }
-            HostAction::LockSurfaceReady => lock_macos::clear_surface_ground(),
             HostAction::RequestTouchId => lock_macos::trigger_touch_id(),
             HostAction::SwitchToSystemLock => lock_macos::switch_to_system_lock(),
         })
@@ -321,9 +319,6 @@ fn spawn_named(name: &str, f: impl FnOnce() + Send + 'static) {
 fn follow_appearance(dark: bool) {
     LAST_DARK.store(dark, Ordering::Relaxed);
     theme::follow(dark);
-    // NSH has just walled the glass off again for the new appearance.
-    with_host(clear_surface_ground);
-    lock_macos::clear_surface_ground();
 }
 
 /// The appearance the panel's engine last resolved, for a change of theme
@@ -347,25 +342,8 @@ fn restyle() {
     store::read(tray::sync);
     with_host(|host| {
         host.view.load(root::make::<panel::Panel>().into());
-        clear_surface_ground(host);
     });
     windows::reload();
-}
-
-/// NSH fills the view that holds a root with an opaque colour — the
-/// root's own when that is opaque, otherwise near-black or white by the
-/// appearance — and sets it again only when that colour changes, which is
-/// when the appearance turns (`follow_background` in its `system.rs`).
-/// Under a translucent ground that fill is a wall in front of the glass,
-/// so it is cleared after each time it can have been set: the panel shown,
-/// and the appearance followed — NSH sets it on the main thread before its
-/// engine hears of the change, and the panel's root reports it from the
-/// engine. The prototype's finding 2; an NSH option would be the right
-/// fix.
-fn clear_surface_ground(host: &Host) {
-    if let Some(layer) = host.view.view().layer() {
-        layer.setBackgroundColor(None);
-    }
 }
 
 /// A palette colour as AppKit's.
@@ -545,6 +523,7 @@ fn build_panel(mtm: MainThreadMarker) -> (Retained<NSPanel>, Rc<AppView>) {
             app_id: "com.github.vicanso.zstats".to_owned(),
             size: (width as i32, height as i32),
             appearance: theme::appearance(),
+            transparent: true,
             ..AppOptions::default()
         },
     );
@@ -602,7 +581,6 @@ pub fn show(host: &Host, anchor: Option<TrayAnchor>, make_key: bool) {
     if make_key {
         host.panel.makeKeyWindow();
     }
-    clear_surface_ground(host);
     // A frame that did not change posts no notification.
     record_frame(host);
     mark_shown();

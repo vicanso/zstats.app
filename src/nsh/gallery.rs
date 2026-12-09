@@ -9,6 +9,8 @@ use crate::nsh::widgets::{self, Choice};
 use crate::nsh::{store, theme};
 use crate::state::ZStatsAppState;
 use crate::{APP_NAME, appicon, format, i18n, palette, prefs};
+use nsh_base::{collapsible, toggle_group};
+use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use std::cmp::Reverse;
 
@@ -154,31 +156,35 @@ pub fn page(live: Live) -> AnyElement {
                     )),
                 )
                 .child(
-                    nsh_base::button()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(4.))
-                        .px(px(CARD_PAD))
-                        .on_press(move || open.update(|o| *o = !*o))
-                        .child(widgets::expand_mark(move || open.get()))
+                    collapsible()
+                        .open(open)
+                        .reveal(true)
                         .child(
-                            text("Building blocks — nsh/widgets.rs")
-                                .text_size(px(12.))
-                                .text_color(theme::color(palette::text)),
+                            nsh_base::button()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(4.))
+                                .px(px(CARD_PAD))
+                                .on_press(move || open.update(|o| *o = !*o))
+                                .child(widgets::expand_mark(move || open.get()))
+                                .child(
+                                    text("Building blocks — nsh/widgets.rs")
+                                        .text_size(px(12.))
+                                        .text_color(theme::color(palette::text)),
+                                ),
+                        )
+                        .content(
+                            view()
+                                .pt(px(8.))
+                                .gap(px(2.))
+                                .px(px(CARD_PAD))
+                                .child(line(memory_line))
+                                .child(line(store_line)),
                         ),
                 )
-                .child(when(
-                    move || open.get(),
-                    move || {
-                        view()
-                            .gap(px(2.))
-                            .px(px(CARD_PAD))
-                            .child(line(memory_line))
-                            .child(line(store_line))
-                    },
-                ))
                 .child(
-                    nsh_base::toggle_group()
+                    toggle_group()
+                        .axis(Some(Axis::Horizontal))
                         .flex_row()
                         .gap(px(6.))
                         .px(px(CARD_PAD))

@@ -28,8 +28,8 @@ short_description = "A menu bar metrics panel written in Rust and NSH."
 # The interface: NSH (`src/nsh/`, docs/nsh-migration.md — gpui-kit until
 # 2026-10-25). No `js` on the platform crates: every root is Rust, and
 # QuickJS stays out of the binary.
-nsh-core = { version = "0.6.0", features = ["svg"] }
-nsh-base = "0.6.0"
+nsh-core = { version = "0.9.0", features = ["svg"] }
+nsh-base = { version = "0.9.0", default-features = false }
 # tinyvec 1.13.0 (crates.io, 2026-09-03) does not compile on rustc 1.98:
 # `use alloc::vec::{self, Vec}` shadows the `vec!` macro (Lokathor/tinyvec#225).
 # 1.13.1 restored `vec!`; keep a floor so `cargo update` cannot pick 1.13.0.
@@ -44,7 +44,7 @@ zstats = { version = "0.7.2", default-features = false, features = ["frontend"] 
 # and whose `MetricRecord::timestamp` is a `jiff::Timestamp`. Same version
 # zstats already pins, so this resolves to the one copy it is already
 # building — confirm with `cargo tree -i jiff` after any bump.
-jiff = "0.2.38"
+jiff = "0.2.46"
 # The collector's tick channel and the banners' click channel
 # (`metrics::spawn`, `notify::start`), received on threads of their own.
 smol = "2.0.2"
@@ -52,7 +52,7 @@ smol = "2.0.2"
 # release. `default-features` off so debug builds embed too, instead of
 # reading the folder at runtime.
 # `include-exclude` powers the `#[include]` allowlist in `src/assets.rs`.
-rust-embed = { version = "8.13.0", default-features = false, features = [
+rust-embed = { version = "8.14.0", default-features = false, features = [
     "compression",
     "include-exclude",
 ] }
@@ -79,7 +79,7 @@ ureq = { version = "3", default-features = false, features = [
 sha2 = "0.11"
 rust-i18n = "4.2.4"
 sys-locale = "0.3.2"
-toml = "1.1.8"
+toml = "1.2.3"
 # The alert webhook's JSON body (webhook.rs): strings a user's process
 # names and paths end up in, so escaping is not something to write by
 # hand. Already in the tree (zstats); `serde`
@@ -114,12 +114,12 @@ time = "0.3"
 # Rasterises the tray SVG at startup — tray-icon only accepts raw RGBA, on
 # every backend. Not under a target gate: the Linux tray is a
 # StatusNotifierItem and needs the same bitmap the menu bar does.
-resvg = "0.46"
+resvg = { version = "0.51.0", default-features = false }
 
 # Content hashes for the disk window's duplicate finder (dupes.rs): a
 # 64 KB head hash, then the whole file, only for files that already share a
 # size. Fast enough that the read, not the hash, is the cost.
-blake3 = "1.8.7"
+blake3 = "1.8.9"
 
 # Tray, backend one of two: `NSStatusItem` on macOS, Shell_NotifyIcon on
 # Windows.
@@ -159,7 +159,7 @@ zbus = "5.19"
 # The NSH front end's Linux backend (GTK 4 widgets, Pango text), without
 # its JS engine, as on macOS. It asks for GTK 4.14 (`gtk4`'s `v4_14`):
 # Ubuntu 24.04 and Arch have it, Debian bookworm does not.
-nsh-platform-linux = { version = "0.6.0", default-features = false }
+nsh-platform-linux = { version = "0.9.0", default-features = false }
 # The panel as a wlr-layer-shell surface: anchored top-right by the
 # compositor, which is the only one that may place it. On the `gtk4` NSH
 # itself is built with, so the tree keeps one GTK binding.
@@ -287,9 +287,6 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSEvent",
     "NSGraphics",
     "NSGraphicsContext",
-    # The disk-space window's folder pickers (`nsh/windows.rs`).
-    "NSOpenPanel",
-    "NSSavePanel",
     "block2",
     "NSPanel",
     "NSResponder",
@@ -298,10 +295,9 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 # The NSH front end's macOS backend (AppKit views, CoreText text), and the
 # main queue its engine threads hand AppKit work to. Same versions NSH
 # itself is built on, so the tree keeps one objc2 of each.
-nsh-platform-macos = { version = "0.6.0", default-features = false }
+nsh-platform-macos = { version = "0.9.0", default-features = false }
 dispatch2 = "0.3.1"
-# The NSH root's container layer, whose opaque background the macOS host
-# clears (`src/nsh/host.rs`, `clear_surface_ground`).
+# Secondary lock-screen overlay tint layers (`src/nsh/lock_macos.rs`).
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
     "std",
     "CALayer",

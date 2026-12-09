@@ -20,6 +20,7 @@ use crate::nsh::{store, theme, widgets};
 use crate::state::{ListenerView, TrafficView, ZStatsAppState};
 use crate::traffic::{self, CurvePoint, ProgramRate};
 use crate::{format, i18n, palette, terminate};
+use nsh_base::{ProgressElement, progress};
 use nsh_core::prelude::*;
 use rust_i18n::t;
 use std::time::{Duration, Instant};
@@ -261,13 +262,13 @@ fn program_row(p: ReadSignal<Program>) -> AnyElement {
                         .child(
                             view()
                                 .flex_row()
-                                .items_baseline()
+                                .items_end()
                                 .justify_between()
                                 .gap(px(8.))
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_baseline()
+                                        .items_end()
                                         .gap(px(6.))
                                         .flex_1()
                                         .min_w(px(0.))
@@ -540,7 +541,7 @@ fn listener_row(l: ReadSignal<Listener>) -> AnyElement {
                 .child(
                     view()
                         .flex_row()
-                        .items_baseline()
+                        .items_end()
                         .gap(px(6.))
                         .flex_1()
                         .min_w(px(0.))
@@ -915,18 +916,19 @@ fn iface_row(n: ReadSignal<Iface>) -> AnyElement {
 }
 
 /// One direction's bar, on the recessed track (`views/net.rs`'s `bar`).
-fn bar(fraction: impl Fn() -> f32 + 'static, fill: impl Fn() -> Rgba + Copy + 'static) -> View {
-    view()
+fn bar(
+    fraction: impl Fn() -> f32 + 'static,
+    fill: impl Fn() -> Rgba + Copy + 'static,
+) -> ProgressElement {
+    progress()
         .flex_1()
-        .h(px(4.))
-        .rounded_full()
-        .bg(theme::color(palette::inset))
-        .overflow_hidden()
-        .child(
-            view()
-                .h_full()
-                .w(move || relative(fraction()))
+        .value(move || fraction() * 100.)
+        .track_style(|s| {
+            s.h(px(4.))
+                .w_full()
                 .rounded_full()
-                .bg(move || theme::color(fill)),
-        )
+                .bg(theme::color(palette::inset))
+                .overflow_hidden()
+        })
+        .indicator_style(move |s| s.h_full().rounded_full().bg(move || theme::color(fill)))
 }

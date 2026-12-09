@@ -378,12 +378,6 @@ fn primary_button(label: String, on_press: impl Fn() + 'static) -> AnyElement {
 #[component]
 pub fn LockOverlay() -> impl IntoElement {
     let live = Live::follow(|_| true);
-    // Clear NSH's opaque backing layer after first frame and on appearance
-    // switches so the frosted `NSVisualEffectView` shines through.
-    effect(|| {
-        let _ = dark();
-        root::ask(HostAction::LockSurfaceReady);
-    });
 
     let snap = live.watch(screenlock::snapshot);
     let clock = signal(format::clock(SystemTime::now()));
