@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.6.6](https://github.com/vicanso/zstats.app/compare/v0.6.5..v0.6.6) - 2026-12-09
+
 ## [0.6.5](https://github.com/vicanso/zstats.app/compare/v0.6.4..v0.6.5) - 2026-11-26
 
 ### 🐛 Bug Fixes
