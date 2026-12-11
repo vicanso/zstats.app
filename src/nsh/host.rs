@@ -59,11 +59,13 @@ use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSAutoresizingMaskOptions, NSBackingStoreType,
     NSColor, NSMenu, NSMenuItem, NSPanel, NSScreen, NSVisualEffectBlendingMode,
-    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindowButton,
-    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowButton,
+    NSWindowCollectionBehavior, NSWindowDelegate, NSWindowDidResignKeyNotification,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{
-    NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
+    NSString,
 };
 use std::cell::{Cell, OnceCell};
 use std::fs;
@@ -117,18 +119,12 @@ define_class!(
     unsafe impl NSObjectProtocol for PanelDelegate {}
 
     unsafe impl NSWindowDelegate for PanelDelegate {
-        /// The popover's auto-hide: the panel goes when it stops being the
-        /// key window — a click anywhere else.
+        /// The popover's auto-hide: the panel goes when its window group
+        /// stops holding key status — checked on the next main-queue turn so
+        /// transferring key to a child popup panel does not hide first.
         #[unsafe(method(windowDidResignKey:))]
         fn window_did_resign_key(&self, _notification: &NSNotification) {
-            if TOGGLING.with(Cell::get) || !auto_hides() {
-                return;
-            }
-            // The tray click that caused this arrives next, and must not
-            // read the panel it just hid as one to show (`toggle`).
-            store::update(|state, _| state.mark_auto_hidden());
-            tracing::info!("panel auto-hidden");
-            with_host(hide);
+            schedule_auto_hide_check();
         }
 
         #[unsafe(method(windowWillStartLiveResize:))]
@@ -164,6 +160,29 @@ define_class!(
             store::changed();
         }
     }
+
+    impl PanelDelegate {
+        /// While a child popup panel (such as an NSH `menu()`) holds key
+        /// focus, clicking outside the app resigns key on that child instead of
+        /// `host.panel`. Re-check the whole group on the next main-queue turn.
+        #[unsafe(method(childWindowDidResignKey:))]
+        fn child_window_did_resign_key(&self, notification: &NSNotification) {
+            let Some(window) = notification
+                .object()
+                .and_then(|obj| obj.downcast::<NSWindow>().ok())
+            else {
+                return;
+            };
+            let in_group = with_host(|host| {
+                !std::ptr::eq::<NSWindow>(&**host.panel, &*window)
+                    && is_in_panel_group(&host.panel, &window)
+            })
+            .unwrap_or(false);
+            if in_group {
+                schedule_auto_hide_check();
+            }
+        }
+    }
 );
 
 impl PanelDelegate {
@@ -172,6 +191,78 @@ impl PanelDelegate {
         // SAFETY: NSObject's designated initializer.
         unsafe { msg_send![super(this), init] }
     }
+}
+
+/// Returns whether `window` is `panel` or one of its owned child/sheet
+/// windows (for example, an NSH `beyond_root` popup panel or submenu).
+fn is_in_panel_group(panel: &NSWindow, window: &NSWindow) -> bool {
+    if std::ptr::eq(panel, window)
+        || panel
+            .attachedSheet()
+            .is_some_and(|sheet| std::ptr::eq(&*sheet, window))
+    {
+        return true;
+    }
+    let mut cur = window.parentWindow();
+    while let Some(parent) = cur {
+        if std::ptr::eq(&*parent, panel)
+            || panel
+                .attachedSheet()
+                .is_some_and(|sheet| std::ptr::eq(&*sheet, &*parent))
+        {
+            return true;
+        }
+        cur = parent.parentWindow();
+    }
+    false
+}
+
+/// Returns whether `host.panel` or any of its owned child/sheet windows
+/// currently holds AppKit key status.
+fn panel_group_is_key(host: &Host) -> bool {
+    fn subtree_is_key(window: &NSWindow) -> bool {
+        if window.isKeyWindow() {
+            return true;
+        }
+        if window
+            .attachedSheet()
+            .is_some_and(|sheet| subtree_is_key(&sheet))
+        {
+            return true;
+        }
+        if let Some(children) = window.childWindows() {
+            for child in children.iter() {
+                if subtree_is_key(&child) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    subtree_is_key(&host.panel)
+}
+
+/// Defers the auto-hide check one main-queue turn so key transitions between
+/// `host.panel` and its child popup panels finish before deciding to hide.
+fn schedule_auto_hide_check() {
+    if TOGGLING.with(Cell::get) || !auto_hides() {
+        return;
+    }
+    dispatch2::DispatchQueue::main().exec_async(|| {
+        if TOGGLING.with(Cell::get) || !auto_hides() {
+            return;
+        }
+        with_host(|host| {
+            if !host.panel.isVisible() || panel_group_is_key(host) {
+                return;
+            }
+            // The tray click that caused this arrives next, and must not
+            // read the panel it just hid as one to show (`toggle`).
+            store::update(|state, _| state.mark_auto_hidden());
+            tracing::info!("panel auto-hidden");
+            hide(host);
+        });
+    });
 }
 
 /// The footer pin keeps a focused-away panel up, and so do debug builds, so
@@ -251,6 +342,17 @@ pub fn run() {
     HOST.with(|h| {
         let _ = h.set(host.clone());
     });
+    let center = NSNotificationCenter::defaultCenter();
+    // SAFETY: `host._delegate` lives in `HOST` for the life of the process and
+    // implements `childWindowDidResignKey:`.
+    unsafe {
+        center.addObserver_selector_name_object(
+            &host._delegate,
+            sel!(childWindowDidResignKey:),
+            Some(NSWindowDidResignKeyNotification),
+            None,
+        );
+    }
     // Without a tray the debug build still opens the panel by itself.
     tray::start(on_tray);
     let clicks = notify::start();
