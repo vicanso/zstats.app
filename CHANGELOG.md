@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.7](https://github.com/vicanso/zstats.app/compare/v0.6.5..v0.6.7) - 2026-12-11
+
+### 🐛 Bug Fixes
+
+- *(nsh)* Keep footer awake menu upward and preserve panel on popup focus - ([4ddff94](https://github.com/vicanso/zstats.app/commit/4ddff94f08ef8cd1af39553f865675b570e01d6f))
+
+### ⚙️ Miscellaneous Tasks
+
+- Version 0.6.6 - ([6870c2a](https://github.com/vicanso/zstats.app/commit/6870c2a3a8baada04d9b1b57b597e82137e87f6e))
+
 ## [0.6.6](https://github.com/vicanso/zstats.app/compare/v0.6.5..v0.6.6) - 2026-12-09
 
 ## [0.6.5](https://github.com/vicanso/zstats.app/compare/v0.6.4..v0.6.5) - 2026-11-26
