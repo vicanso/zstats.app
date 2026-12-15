@@ -1299,7 +1299,7 @@ struct AnaHead {
     watch: bool,
     watch_status: String,
     fda: Option<String>,
-    mismatch: Option<String>,
+    mismatch: Option<(String, String)>,
     phase: Phase,
 }
 
@@ -1311,28 +1311,17 @@ enum Phase {
     Failed,
     /// Walking, nothing to show yet.
     Waiting,
-    /// A result: finished (rows open, actions) or a partial, dimmed when
-    /// it is not the selected scope's.
-    Result {
-        finished: bool,
-        dim: bool,
-    },
+    /// A partial or finished result.
+    Result,
 }
 
 fn ana_head(state: &ZStatsAppState) -> AnaHead {
-    let mismatch = storagepage::mismatch_note(state);
+    let mismatch = storagepage::mismatch_banner(state);
     let phase = match state.disk_analysis() {
         DiskAnalysis::Off => Phase::Off,
         DiskAnalysis::Failed(_) => Phase::Failed,
         DiskAnalysis::Running { partial: None, .. } => Phase::Waiting,
-        DiskAnalysis::Running { .. } => Phase::Result {
-            finished: false,
-            dim: false,
-        },
-        DiskAnalysis::Ready(_) => Phase::Result {
-            finished: true,
-            dim: mismatch.is_some(),
-        },
+        DiskAnalysis::Running { .. } | DiskAnalysis::Ready(_) => Phase::Result,
     };
     AnaHead {
         caption: storagepage::caption(state),
@@ -1375,22 +1364,11 @@ fn analysis_card(
 ) -> AnyElement {
     let head = live.memo(ana_head);
     let lists = live.memo(lists_of);
-    let shape = computed(move || {
-        (
-            head.with(|h| match h.phase {
-                Phase::Result { .. } => Phase::Result {
-                    finished: false,
-                    dim: false,
-                },
-                phase => phase,
-            }),
-            wide.get(),
-        )
-    });
-    let dim = computed(move || head.with(|h| matches!(h.phase, Phase::Result { dim: true, .. })));
+    let shape = computed(move || (head.with(|h| h.phase), wide.get()));
     let exclude_open = computed(move || head.with(|h| h.exclude_open && !h.running));
     let excludes = computed(move || head.with(|h| h.excludes.clone()));
-    let notes = computed(move || head.with(|h| (h.fda.clone(), h.mismatch.clone())));
+    let mismatch = computed(move || head.with(|h| h.mismatch.clone()));
+    let fda = computed(move || head.with(|h| h.fda.clone()));
     dynamic(move || {
         let (phase, wide) = shape.get();
         let parts: Vec<AnyElement> = vec![
@@ -1407,17 +1385,18 @@ fn analysis_card(
                     excludes.with(|entries| exclude_drawer(entries))
                 }))
                 .into_element(),
+            dynamic(move || {
+                mismatch
+                    .get()
+                    .map(mismatch_banner)
+                    .unwrap_or_else(|| view().into_element())
+            })
+            .into_element(),
         ];
         let notes = move || {
-            dynamic(move || {
-                let (fda, mismatch) = notes.get();
-                view()
-                    .children(analysis_notes(fda, mismatch))
-                    .into_element()
-            })
-            .into_element()
+            dynamic(move || view().children(analysis_notes(fda.get())).into_element())
+                .into_element()
         };
-        let faded = move || if dim.get() { 0.5_f32 } else { 1. };
         match phase {
             Phase::Off => tab_card(
                 parts,
@@ -1443,13 +1422,11 @@ fn analysis_card(
                     .into_element(),
             ),
             Phase::Waiting => tab_card(parts, notes()),
-            Phase::Result { .. } => {
+            Phase::Result => {
                 let lists = view()
-                    .opacity(faded)
                     .child(dynamic(move || analysis_lists(lists.get(), sheet)))
                     .into_element();
                 let map = view()
-                    .opacity(faded)
                     .px(px(INSET))
                     .pb(px(INSET))
                     .child(dir_map(live, wide, map_size));
@@ -1499,9 +1476,69 @@ fn analysis_card(
     .into_element()
 }
 
-/// The notes about the result on screen: the Full Disk Access gap, and a
-/// result that is not the selected scope's.
-fn analysis_notes(fda: Option<String>, mismatch: Option<String>) -> Vec<AnyElement> {
+/// A full-width banner shown directly under the toolbar when the result
+/// on screen answers a scope other than the selected one, with a button
+/// to analyze the selected scope.
+fn mismatch_banner((line, action): (String, String)) -> AnyElement {
+    view()
+        .px(px(INSET))
+        .pb(px(8.))
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap(px(10.))
+                .px(px(10.))
+                .py(px(6.))
+                .rounded(px(7.))
+                .bg(theme::color(palette::inset))
+                .child(
+                    text(line)
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(px(META_PT + 1.))
+                        .line_height(px(15.))
+                        .text_color(theme::color(palette::text_muted)),
+                )
+                .child(
+                    view()
+                        .flex_none()
+                        .tooltip(widgets::wrap_tooltip(storagepage::run_tip(false)))
+                        .child(
+                            nsh_base::button()
+                                .flex_none()
+                                .h(px(24.))
+                                .px(px(10.))
+                                .rounded(px(7.))
+                                .border(px(1.))
+                                .border_color(theme::color(palette::border))
+                                .bg(theme::color(palette::surface))
+                                .items_center()
+                                .justify_center()
+                                .hover(|s| s.bg(theme::color(palette::surface_raised)))
+                                .transition_colors()
+                                .duration(120.)
+                                .active(|s| s.opacity(0.76))
+                                .focus_visible(widgets::focus_ring)
+                                .on_press(|| {
+                                    store::update(|state, fx| state.start_disk_analysis(fx))
+                                })
+                                .child(
+                                    text(action)
+                                        .text_size(px(META_PT + 1.))
+                                        .line_height(widgets::line(META_PT + 1.))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme::color(palette::text)),
+                                ),
+                        ),
+                ),
+        )
+        .into_element()
+}
+
+/// The note about the result on screen: the Full Disk Access gap.
+fn analysis_notes(fda: Option<String>) -> Vec<AnyElement> {
     let mut notes = Vec::new();
     if let Some(fda) = fda {
         notes.push(
@@ -1525,15 +1562,6 @@ fn analysis_notes(fda: Option<String>, mismatch: Option<String>) -> Vec<AnyEleme
                 .into_element(),
         );
     }
-    if let Some(line) = mismatch {
-        notes.push(
-            view()
-                .px(px(INSET))
-                .pb(px(8.))
-                .child(widgets::note(line))
-                .into_element(),
-        );
-    }
     notes
 }
 
@@ -1543,14 +1571,17 @@ fn analysis_header(h: &AnaHead) -> Option<AnyElement> {
     let mut controls = view()
         .flex_row()
         .flex_none()
+        .min_h(px(24.))
         .items_center()
-        .gap(px(4.))
-        .child(run_chip_with(
+        .gap(px(4.));
+    if h.mismatch.is_none() {
+        controls = controls.child(run_chip_with(
             h.run.clone(),
             h.stale,
             Some(storagepage::run_tip(h.stale)),
             || store::update(|state, fx| storagepage::run_or_cancel(state, fx)),
         ));
+    }
     if h.ready {
         // Drops a result that took minutes, after a confirm.
         controls = controls.child(widgets::ghost_icon(

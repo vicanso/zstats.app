@@ -107,16 +107,20 @@ pub fn mismatch(state: &ZStatsAppState) -> Option<(String, String, String)> {
     })
 }
 
-/// The line that says the result on screen is not the selected scope's.
-pub fn mismatch_note(state: &ZStatsAppState) -> Option<String> {
+/// The banner and action label shown when the result on screen is not
+/// the selected scope's.
+pub fn mismatch_banner(state: &ZStatsAppState) -> Option<(String, String)> {
     mismatch(state).map(|(shown, ago, selected)| {
-        t!(
-            "disk.ana_showing",
-            shown = shown,
-            ago = ago,
-            selected = selected
+        (
+            t!(
+                "disk.ana_showing",
+                shown = shown,
+                ago = ago,
+                selected = selected.clone()
+            )
+            .to_string(),
+            t!("disk.ana_scan_scope", scope = selected).to_string(),
         )
-        .to_string()
     })
 }
 
