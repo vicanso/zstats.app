@@ -178,7 +178,7 @@ pub fn clock(t: SystemTime) -> String {
     else {
         return "--:--".into();
     };
-    let zoned = stamp.to_zoned(jiff::tz::TimeZone::system());
+    let zoned = stamp.to_zoned_datetime(jiff::tz::TimeZone::system());
     format!("{:02}:{:02}", zoned.hour(), zoned.minute())
 }
 
@@ -254,7 +254,7 @@ pub fn date(t: SystemTime) -> String {
     else {
         return "—".into();
     };
-    let zoned = stamp.to_zoned(jiff::tz::TimeZone::system());
+    let zoned = stamp.to_zoned_datetime(jiff::tz::TimeZone::system());
     format!(
         "{:04}-{:02}-{:02}",
         zoned.year(),
@@ -537,7 +537,7 @@ mod tests {
     fn clock_reads_the_local_hour_and_minute() {
         let noon = jiff::civil::date(2026, 8, 22)
             .at(14, 20, 0, 0)
-            .to_zoned(jiff::tz::TimeZone::system())
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap();
         let at = UNIX_EPOCH + Duration::from_secs(noon.timestamp().as_second() as u64);
         assert_eq!(clock(at), "14:20");
@@ -578,7 +578,7 @@ mod tests {
     fn date_reads_the_local_calendar_day() {
         let late = jiff::civil::date(2026, 9, 1)
             .at(23, 59, 0, 0)
-            .to_zoned(jiff::tz::TimeZone::system())
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap();
         let at = UNIX_EPOCH + Duration::from_secs(late.timestamp().as_second() as u64);
         assert_eq!(date(at), "2026-09-01");

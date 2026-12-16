@@ -180,7 +180,7 @@ fn volume_card(volume: ReadSignal<Volume>, space: Memo<Option<String>>) -> AnyEl
         .child(
             view()
                 .flex_row()
-                .items_end()
+                .items_baseline()
                 .justify_between()
                 .gap(px(8.))
                 .mt(px(6.))
@@ -470,7 +470,7 @@ fn drive_row(drive: ReadSignal<Drive>) -> AnyElement {
         .child(
             view()
                 .flex_row()
-                .items_end()
+                .items_baseline()
                 .justify_between()
                 .gap(px(8.))
                 .child(
@@ -478,7 +478,7 @@ fn drive_row(drive: ReadSignal<Drive>) -> AnyElement {
                         .flex_row()
                         .flex_1()
                         .min_w(px(0.))
-                        .items_end()
+                        .items_baseline()
                         .gap(px(6.))
                         .child(
                             text(move || drive.with(|d| d.name.clone()))

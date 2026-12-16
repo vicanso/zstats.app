@@ -495,7 +495,7 @@ fn app_row(row: Memo<Row>, live: Live) -> AnyElement {
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_end()
+                                        .items_baseline()
                                         .justify_between()
                                         .gap(px(8.))
                                         .child(
@@ -503,7 +503,7 @@ fn app_row(row: Memo<Row>, live: Live) -> AnyElement {
                                                 .flex_row()
                                                 .flex_1()
                                                 .min_w(px(0.))
-                                                .items_end()
+                                                .items_baseline()
                                                 .gap(px(6.))
                                                 .child(widgets::name_tailed(
                                                     move || row.with(|r| r.title.clone()),
@@ -581,7 +581,7 @@ fn second_line(row: Memo<Row>, open: Memo<bool>) -> View {
             view()
                 .flex_row()
                 .flex_none()
-                .items_end()
+                .items_baseline()
                 .gap(px(4.))
                 .child(when(
                     move || row.with(|r| r.io.is_some()),
@@ -868,7 +868,7 @@ fn expand_block(live: Live, pid: u32) -> View {
 fn member_row(m: ReadSignal<Member>) -> AnyElement {
     view()
         .flex_row()
-        .items_end()
+        .items_baseline()
         .justify_between()
         .gap(px(8.))
         .mt(px(4.))

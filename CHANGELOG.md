@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.8](https://github.com/vicanso/zstats.app/compare/v0.6.7..v0.6.8) - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- *(nsh)* Replace scope-mismatch dimming with full-width analysis banner - ([44d351f](https://github.com/vicanso/zstats.app/commit/44d351f98961418cbcf1faf3d5cadc7a631f4572))
+
 ## [0.6.7](https://github.com/vicanso/zstats.app/compare/v0.6.5..v0.6.7) - 2026-12-11
 
 ### 🐛 Bug Fixes

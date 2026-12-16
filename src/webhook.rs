@@ -320,7 +320,7 @@ fn detail_of(detail: &AlertDetail) -> Value {
 /// for the person reading it raw. The order is `json!`'s, which holds
 /// because Cargo.toml asks serde_json for `preserve_order`; a test
 /// pins it.
-fn body(notice: &Notice, host: &Host, at: &jiff::Zoned) -> String {
+fn body(notice: &Notice, host: &Host, at: &jiff::ZonedDateTime) -> String {
     let envelope = json!({
         "hostname": host.hostname,
         "category": notice.category,
@@ -375,7 +375,7 @@ fn body_now(notice: &Notice) -> String {
         .ok()
         .and_then(|host| host.clone())
         .unwrap_or_default();
-    body(notice, &host, &jiff::Zoned::now())
+    body(notice, &host, &jiff::ZonedDateTime::now())
 }
 
 /// `http://` or `https://` with a host, or nothing at all — empty is
@@ -500,10 +500,10 @@ mod tests {
         }
     }
 
-    fn at() -> jiff::Zoned {
+    fn at() -> jiff::ZonedDateTime {
         jiff::civil::date(2026, 10, 12)
             .at(15, 4, 5, 0)
-            .to_zoned(jiff::tz::TimeZone::fixed(jiff::tz::offset(8)))
+            .to_zoned_datetime(jiff::tz::TimeZone::fixed(jiff::tz::offset(8)))
             .unwrap()
     }
 

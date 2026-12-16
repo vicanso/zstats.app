@@ -97,7 +97,7 @@ pub fn recent(days: u16) -> Vec<DayLog> {
 }
 
 fn local_today() -> jiff::civil::Date {
-    jiff::Zoned::now().date()
+    jiff::ZonedDateTime::now().date()
 }
 
 fn load_in(dir: &Path, today: jiff::civil::Date) -> Vec<Restored> {
@@ -281,7 +281,7 @@ fn unix(t: SystemTime) -> i64 {
 pub(crate) fn local_day(t: SystemTime) -> Option<jiff::civil::Date> {
     let secs = t.duration_since(UNIX_EPOCH).ok()?.as_secs();
     let stamp = jiff::Timestamp::from_second(secs.min(i64::MAX as u64) as i64).ok()?;
-    Some(stamp.to_zoned(jiff::tz::TimeZone::system()).date())
+    Some(stamp.to_zoned_datetime(jiff::tz::TimeZone::system()).date())
 }
 
 /// [`local_day`] as `2026-08-17`.
@@ -333,7 +333,7 @@ mod tests {
         let date = today.checked_sub(jiff::Span::new().days(back)).unwrap();
         let zoned = date
             .at(12, 0, 0, 0)
-            .to_zoned(jiff::tz::TimeZone::system())
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap();
         let secs = zoned.timestamp().as_second().max(0) as u64;
         (date, UNIX_EPOCH + Duration::from_secs(secs))

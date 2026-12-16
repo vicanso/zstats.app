@@ -262,13 +262,13 @@ fn program_row(p: ReadSignal<Program>) -> AnyElement {
                         .child(
                             view()
                                 .flex_row()
-                                .items_end()
+                                .items_baseline()
                                 .justify_between()
                                 .gap(px(8.))
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_end()
+                                        .items_baseline()
                                         .gap(px(6.))
                                         .flex_1()
                                         .min_w(px(0.))
@@ -541,7 +541,7 @@ fn listener_row(l: ReadSignal<Listener>) -> AnyElement {
                 .child(
                     view()
                         .flex_row()
-                        .items_end()
+                        .items_baseline()
                         .gap(px(6.))
                         .flex_1()
                         .min_w(px(0.))

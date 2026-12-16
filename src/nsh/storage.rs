@@ -651,7 +651,7 @@ fn section_heading(title: String, meta: Option<String>, right: Option<AnyElement
         .flex_row()
         .flex_shrink(1.)
         .min_w(px(0.))
-        .items_end()
+        .items_baseline()
         .gap(px(8.))
         .child(
             text(title)
@@ -693,7 +693,7 @@ fn size_text(bytes: u64) -> AnyElement {
     view()
         .flex_row()
         .flex_none()
-        .items_end()
+        .items_baseline()
         .gap(px(2.))
         .child(
             text(value.to_owned())
@@ -724,7 +724,7 @@ fn path_label(shown: &str, tip: String, size: f32) -> AnyElement {
         .flex_row()
         .flex_1()
         .min_w(px(0.))
-        .items_end()
+        .items_baseline()
         .tooltip(widgets::wrap_tooltip(tip));
     if !prefix.is_empty() {
         row = row.child(
@@ -1069,7 +1069,7 @@ fn frees_label(bytes: u64) -> AnyElement {
     view()
         .flex_row()
         .flex_none()
-        .items_end()
+        .items_baseline()
         .gap(px(5.))
         .child(
             text(i18n::tr("disk.dup_frees"))
@@ -1141,7 +1141,7 @@ fn dupe_group(group: Group, last: bool) -> AnyElement {
         .child(
             view()
                 .flex_row()
-                .items_end()
+                .items_baseline()
                 .gap(px(8.))
                 .child(
                     text(name)

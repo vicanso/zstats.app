@@ -829,7 +829,7 @@ impl ZStatsAppState {
     /// layer only: the engine keeps evaluating and the Alerts list keeps
     /// recording — the interruption is what stops.
     pub fn snooze_banners(&mut self, event: &AlertEvent, hours: u64, fx: &mut dyn Effects) {
-        let until_label = jiff::Zoned::now()
+        let until_label = jiff::ZonedDateTime::now()
             .checked_add(jiff::Span::new().hours(hours as i64))
             .map(|z| z.strftime("%H:%M").to_string())
             .unwrap_or_default();

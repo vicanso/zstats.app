@@ -393,11 +393,7 @@ pub fn name_tailed(
         .flex_row()
         .flex_1()
         .min_w(px(0.))
-        // Box-bottom alignment rather than `items_baseline`: nsh-core 0.9.0's
-        // `cull::measure_for_real` exits early when a deferred `<Text>` hits
-        // `MeasureCache` (`cx.estimated == false`) without computing
-        // `first_baseline`, shifting cached rows by ~5pt inside scroll views.
-        .items_end()
+        .items_baseline()
         .gap(px(4.))
         .tooltip(live_tooltip(full).disabled(move || !long()))
         .child(
@@ -620,7 +616,7 @@ fn headline(
     view()
         .flex_row()
         .flex_none()
-        .items_end()
+        .items_baseline()
         .gap(px(gap))
         .child(
             text(value)
@@ -747,7 +743,7 @@ pub fn kv_pair(
     view()
         .flex_row()
         .flex_none()
-        .items_end()
+        .items_baseline()
         .gap(px(8.))
         .child(
             text(key.into())

@@ -194,8 +194,8 @@ pub struct Spender {
 /// most this week" from the same 30-day files zstats already keeps.
 /// Blocking file IO — call it off the UI thread.
 pub fn spenders(config_dir: &Path, days: u16) -> io::Result<Vec<Spender>> {
-    // Files are named by *local* date, which is what `Zoned::now` gives.
-    let end = jiff::Zoned::now().date();
+    // Files are named by *local* date, which is what `ZonedDateTime::now` gives.
+    let end = jiff::ZonedDateTime::now().date();
     let start = end
         .checked_sub(jiff::Span::new().days(i64::from(days.max(1)) - 1))
         .unwrap_or(end);
@@ -286,7 +286,7 @@ pub fn rank(mut records: Vec<MetricRecord>, band_day: Option<jiff::civil::Date>)
 /// System timezone on purpose: the files are named by local date and the
 /// axis the band draws under is the user's wall clock.
 fn local_day_minute(ts: jiff::Timestamp) -> (jiff::civil::Date, u16) {
-    let zoned = ts.to_zoned(jiff::tz::TimeZone::system());
+    let zoned = ts.to_zoned_datetime(jiff::tz::TimeZone::system());
     (
         zoned.date(),
         zoned.hour() as u16 * 60 + zoned.minute() as u16,

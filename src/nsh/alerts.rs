@@ -275,7 +275,7 @@ fn past_blocks(state: &ZStatsAppState) -> Vec<Block> {
     if days.is_empty() {
         return vec![Block::PastEmpty];
     }
-    let today = jiff::Zoned::now().date();
+    let today = jiff::ZonedDateTime::now().date();
     let mut blocks = vec![Block::PastHeading];
     blocks.extend(days.iter().map(|day| {
         let groups = alertlist::past_groups(&day.episodes);
@@ -717,7 +717,7 @@ fn sustained_card(rows: Vec<Holding>) -> AnyElement {
                             .child(
                                 view()
                                     .flex_row()
-                                    .items_end()
+                                    .items_baseline()
                                     .gap(px(6.))
                                     .min_w(px(0.))
                                     .child(widgets::name(

@@ -551,7 +551,7 @@ fn keep_awake(live: Live) -> AnyElement {
     // describes.
     let open = signal(false);
     root::close_on_hide(open);
-    // NSH 0.9 places `beyond_root` menus against the screen's visible frame
+    // NSH places `beyond_root` menus against the screen's overlay area
     // rather than the panel bounds, so ask explicitly for `Placement::Top`
     // above the footer button.
     let mut popup = menu()
@@ -695,7 +695,7 @@ fn keep_awake(live: Live) -> AnyElement {
     // describes.
     let open = signal(false);
     root::close_on_hide(open);
-    // NSH 0.9 places `beyond_root` menus against the screen's visible frame
+    // NSH places `beyond_root` menus against the screen's overlay area
     // rather than the panel bounds, so ask explicitly for `Placement::Top`
     // above the footer button.
     let mut popup = menu()

@@ -643,7 +643,7 @@ fn abnormal_row(a: ReadSignal<Abnormal>) -> AnyElement {
         .child(
             view()
                 .flex_row()
-                .items_end()
+                .items_baseline()
                 .justify_between()
                 .gap(px(8.))
                 .child(
@@ -769,7 +769,7 @@ fn process_row(row: Memo<Row>, live: Live, full: bool) -> AnyElement {
                                 .child(
                                     view()
                                         .flex_row()
-                                        .items_end()
+                                        .items_baseline()
                                         .justify_between()
                                         .gap(px(8.))
                                         .child(widgets::name_tailed(

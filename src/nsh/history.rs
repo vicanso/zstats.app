@@ -150,7 +150,7 @@ fn page_of(state: &ZStatsAppState, live_b: f32, settled_b: f32) -> Page {
     let show_all = state.show_all_history();
     let ranked = historylist::ranked(rows, sort, show_all);
     let today = rows.iter().any(|s| s.band.is_some());
-    let now = jiff::Zoned::now();
+    let now = jiff::ZonedDateTime::now();
     let lived = historylist::lived(&now);
     let now_clock = historylist::now_clock(&now);
     let axis = if today { AXIS_ROW } else { 0. };
@@ -503,7 +503,7 @@ fn history_row(row: Memo<Row>) -> AnyElement {
 fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> View {
     view()
         .flex_row()
-        .items_end()
+        .items_baseline()
         .justify_between()
         .gap(px(8.))
         .child(
@@ -511,7 +511,7 @@ fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> 
                 .flex_row()
                 .flex_1()
                 .min_w(px(0.))
-                .items_end()
+                .items_baseline()
                 .gap(px(5.))
                 .child(widgets::name(move || name.get(), 12., FontWeight::MEDIUM))
                 .child(when(
@@ -529,7 +529,7 @@ fn first_line(row: Memo<Row>, name: Memo<String>, pid: Memo<Option<String>>) -> 
             view()
                 .flex_row()
                 .flex_none()
-                .items_end()
+                .items_baseline()
                 .gap(px(3.))
                 .child(
                     text(move || row.with(|r| r.headline.clone()))

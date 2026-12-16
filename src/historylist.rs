@@ -165,13 +165,13 @@ pub fn shape(s: &Spender) -> Option<(String, String)> {
 /// part of the day is drawn. At nine in the morning a fixed 24-hour axis
 /// would read as fifteen hours of mysterious quiet, and squeeze the real
 /// morning into a quarter of the width.
-pub fn lived(now: &jiff::Zoned) -> usize {
+pub fn lived(now: &jiff::ZonedDateTime) -> usize {
     let minutes = now.hour().max(0) as usize * 60 + now.minute().max(0) as usize;
     (minutes / history::BAND_BUCKET_MINUTES + 1).min(history::BAND_BUCKETS)
 }
 
 /// `now` as the band's readout writes its live edge.
-pub fn now_clock(now: &jiff::Zoned) -> String {
+pub fn now_clock(now: &jiff::ZonedDateTime) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())
 }
 
