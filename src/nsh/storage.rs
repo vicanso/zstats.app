@@ -12,7 +12,7 @@
 //!
 //! The tab strip stays put, and so does each card's head: only the
 //! result scrolls, inside the card's border. A folder is picked through
-//! NSH's native file dialog (`nsh_core::prelude::pick_paths`).
+//! NSH's native file dialog (`nsh_core::prelude::file_dialog`).
 //!
 //! Its keys are the gpui window's: `mod+1` and `mod+2` pick the tab,
 //! `mod+r` runs the tab's walk again, Escape closes (and `mod+w`, through
@@ -35,7 +35,6 @@ use nsh_base::{
     TooltipElement, checkbox, collapsible, input, tab, tabs, toggle, toggle_group, toolbar,
     toolbar_separator,
 };
-use nsh_core::file_dialog::OpenDialog;
 use nsh_core::geometry::Axis;
 use nsh_core::prelude::*;
 use rust_i18n::t;
@@ -127,16 +126,19 @@ fn open_folder_picker(pick: FolderPick) {
         return;
     }
     let prompt = pick_prompt(pick);
-    let mut dialog = OpenDialog::folders()
-        .multiple(pick == FolderPick::Exclude)
-        .button_label(prompt.clone());
+    let mut dialog = file_dialog().button_label(prompt.clone());
     if !cfg!(target_os = "macos") {
         dialog = dialog.title(prompt);
     }
     spawn(async move {
         let _guard = PickingGuard;
-        match pick_paths(dialog).await {
-            Ok(Some(paths)) if !paths.is_empty() => picked(pick, paths),
+        let res = if pick == FolderPick::Exclude {
+            dialog.open_folders().await
+        } else {
+            dialog.open_folder().await.map(|p| p.into_iter().collect())
+        };
+        match res {
+            Ok(paths) if !paths.is_empty() => picked(pick, paths),
             Ok(_) => {}
             Err(e) => tracing::warn!("folder picker failed: {e}"),
         }
